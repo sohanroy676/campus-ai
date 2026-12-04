@@ -3,7 +3,7 @@
 <!-- Update this at the end of every session. This is the first thing to read when resuming. -->
 
 ## Current focus
-Branch `feature/freeze-prep` (from `main` 0501b34, CI on main green: `checks` and `secrets` seen). The pre-freeze decisions 1 to 9 are implemented (see progress.md); the code is ready to freeze once the user says so. Not done, by design: tag, dry run on `scenarios/smoke/` (item 10), the full 405 run. Do not push or open a PR without approval.
+v1.0 evaluation is DONE (2026-12-04): 2,025 records merged from 15 Actions shards, results in `docs/results/v1.0/` and `docs/results/v1.0-evaluation-2026-12-04.md`. Code is frozen at main 31b6c6a (marker branch `bench/v1.0-freeze`; no tag, tag pushes are blocked in the cloud session). Never edit `scenarios/frozen/`. Evaluation runs start only from `bench/*` branches by changing `.github/eval/current.json` (ADR 0012). Next: the final plan's Phase 1 (configuration core, notifications, approve/reject, what-if), new features only under a new generator version and a v1.0 preset golden test.
 
 ## Recent decisions
 - The scaffold is merged and pushed (`origin/main` at b56e88c). `feature/project-scaffold` still exists; do not delete it.

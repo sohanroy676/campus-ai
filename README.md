@@ -205,10 +205,11 @@ Measured on this code, not claims about real campuses:
 - Pre-evaluation checks on parts of the frozen set (timing, plan rates, a one-seed-per-cell
   check on large instances) are in [docs/results/](docs/results/).
 
-The full evaluation on the 405 frozen instances has **not been run yet**, so there is no
-answer yet to whether joint beats sequential repair overall. When it runs, results are reported
-as medians and IQR, win/tie/loss counts and Holm-adjusted paired Wilcoxon tests, with threats to
-validity (spec section 10).
+The full evaluation on the 405 frozen instances ran on 2026-12-04 in GitHub Actions: every method
+returned a plan on all 405. Joint beat sequential repair on 288 instances, tied on 112 and lost on 5
+(lexicographic order; cancellations Holm p < 1e-33). Joint's gain is mostly fewer cancelled classes:
+on people moved alone it is worse on small instances. Large instances vary between repeated runs.
+Tables, tests and threats to validity: [docs/results/v1.0-evaluation-2026-12-04.md](docs/results/v1.0-evaluation-2026-12-04.md).
 
 ## Reproducibility
 

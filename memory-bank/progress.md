@@ -124,12 +124,17 @@
   - Six panels: Campus Overview, Incident Panel, Agent Activity, Solution Comparison, Updated Campus State, Performance Metrics; scenarios `ac-failure`, `ac-cascade`, `generated-small` (small, load 75, room, seed 2: joint 38 people moved, greedy 109)
   - ADR 0011, `docs/demo.md`; tests `tests/unit/test_api_demo.py`, `test_api_app.py` (real uvicorn server + urllib; Starlette's TestClient would need another package)
 
+- v1.0 evaluation run in GitHub Actions (PRs #10, #11; run 47360311437 on `bench/v1.0`) - 2026-12-04
+  - Eval records carry `cpu` and `plan_hash`; `smartcampus merge`; workflow `eval.yml` starts only from a push to `bench/**` that changes `.github/eval/current.json` (never main); ADR 0012. Tag push is blocked in the cloud session: freeze marker is branch `bench/v1.0-freeze` = main 31b6c6a
+  - CPU-variation test: 0 of 20 smoke instances differ; 2 of 3 slow large instances differ (joint P up to 33%), so the rule failed; wall-clock limits kept, variation reported (`docs/results/cpu-variation-2026-12-04.md`)
+  - Result: plan on 2,025 of 2,025; joint vs sequential 288 / 112 / 5 (win / tie / loss); C Holm p 9.8e-34, P Holm p 1.9e-4 but joint's P is worse on small. `docs/results/v1.0-evaluation-2026-12-04.md`, `docs/results/v1.0/`
+
 ## In progress
 
-- Next: the cheap checks (about 20 instances for contract-net, one seed per cell), then the freeze and the full run (ADR 0007).
+- Nothing running. Phase 0 of the final plan is finished; Phase 1 is next.
 
 ## Next
 
-- Contract-net; then the one-seed-per-cell check, then (code frozen) the full evaluation run, results and stats into `docs/results/`; report plan rate per method and per size, the paired Wilcoxon on instances both solved, and the sensitivity view.
+- Final plan Phase 1 (demo and configuration core: config file with a v1.0 preset, notifications in their own log, approve/reject/what-if), then Phase 2 (priority, fairness, fallback ladder), each under a new generator version and its own Actions run.
 - Officer and facilities interviews (ROADMAP "Now").
-- ITC 2019 loader when the data files exist; repair-overrun re-planning loop, approval triggers, contract-net (v0.3 to v0.5).
+- ITC 2019 loader when the data files exist.
