@@ -36,6 +36,8 @@ from smartcampus.solver.objective import StageValues, evaluate
 from smartcampus.solver.solve import SolverSettings
 
 SYSTEM = "system"
+OFFICER_CHOICE = "officer_choice"  # filed as one of several alternatives, though no trigger fired
+MAX_ALTERNATIVES = 3
 
 
 class StaleProposalError(Exception):
@@ -132,9 +134,12 @@ def propose(
     method: Method,
     config: CampusConfig,
     settings: SolverSettings | None = None,
+    planned: Planned | None = None,
 ) -> Outcome:
-    """Plan; apply at once if no trigger fires, else file the plan as a proposal."""
-    planned = plan_with_method(current, method, store.version, settings)
+    """Plan (unless `planned` is given); apply at once if no trigger fires, else file the plan
+    as a proposal."""
+    if planned is None:
+        planned = plan_with_method(current, method, store.version, settings)
     fired = triggers(current, planned.plan, config.approval)
     digest = config_hash(config)
     policy = config.notifications
@@ -164,6 +169,57 @@ def propose(
     )
     sent = _send(inbox, for_pending(proposal, policy))
     return Outcome(current, planned, fired, values, False, proposal.id, sent)
+
+
+def alternatives(
+    current: RecoveryProblem,
+    store: EventStore,
+    inbox: InboxStore,
+    methods: Sequence[Method],
+    config: CampusConfig,
+    settings: SolverSettings | None = None,
+) -> tuple[tuple[Method, Outcome], ...]:
+    """Plan with each method and file the distinct plans side by side for the officer to choose.
+
+    Plans equal to an earlier one are dropped. With one distinct plan this is `propose`. With
+    more, every plan waits as a proposal (a plan that fired no trigger carries `officer_choice`),
+    and approving one makes the others stale. At most `MAX_ALTERNATIVES` methods.
+    """
+    if not 1 <= len(methods) <= MAX_ALTERNATIVES:
+        raise ValueError(f"give 1 to {MAX_ALTERNATIVES} methods, got {len(methods)}")
+    planned: list[tuple[Method, Planned]] = []
+    for method in methods:
+        result = plan_with_method(current, method, store.version, settings)
+        if all(_decisions(result) != _decisions(p) for _, p in planned):
+            planned.append((method, result))
+    if len(planned) == 1:
+        method, only = planned[0]
+        return ((method, propose(current, store, inbox, method, config, planned=only)),)
+    digest = config_hash(config)
+    policy = config.notifications
+    at_min = store.state.now_min
+    outcomes: list[tuple[Method, Outcome]] = []
+    for method, result in planned:
+        fired = triggers(current, result.plan, config.approval)
+        proposal = inbox.add_proposal(
+            Proposal(
+                at_min=at_min,
+                method=method.value,
+                config_hash=digest,
+                triggers=tuple(t.value for t in fired) or (OFFICER_CHOICE,),
+                plan=result.plan,
+                problem=current,
+            )
+        )
+        sent = _send(inbox, for_pending(proposal, policy))
+        values = evaluate(current, result.plan)
+        outcomes.append((method, Outcome(current, result, fired, values, False, proposal.id, sent)))
+    return tuple(outcomes)
+
+
+def _decisions(planned: Planned) -> tuple[object, ...]:
+    plan = planned.plan
+    return (frozenset(plan.assignments), plan.cancelled, plan.online, frozenset(plan.moves))
 
 
 def approve(
