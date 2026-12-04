@@ -12,13 +12,14 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Still open from Phase 0: officer review of 5 plans (waits for the interviews).
 
 ## Phase 1: configuration core (DONE 2026-12-04, ADR 0013)
-- Built: config and v1.0 preset, inbox log, approve/reject/replan/what-if, notice and same-room terms (off by default), equipment-loan fix. Left over: inbox in the dashboard, lock a class, 2 to 3 plan alternatives, cost card, weekly fairness report.
+- Built: config and v1.0 preset, inbox log, approve/reject/replan/what-if, notice and same-room terms (off by default), equipment-loan fix. Lock a class (`--lock`) and the fairness report (`smartcampus fairness`) were added later. Left over: inbox in the dashboard, 2 to 3 plan alternatives, cost card.
 - Original scope:
 - Per-campus config (versioned, validated, hash stored with each plan) and a "v1.0 preset" that reproduces v1.0 plans (golden test).
 - Notifications in their own log (severity, digest, escalation); approve, reject, lock; what-if; plan alternatives; "what it cost" card; fairness report.
 - Notice-period cost and same-room preference (off in the v1.0 preset); fix the equipment-loan gap in `coordinator/replan.py`.
 
-## Phase 2: priority, fairness, fallback (NEXT, 4 to 5 weeks)
+## Phase 2: priority, fairness, fallback (BUILT 2026-12-04, ADRs 0015 to 0017; v2 evaluation run pending)
+- Built: priority tiers with officer overrides, term fairness, make-up slots and online fallback, generator v2 with `scenarios/v2/` and `scenarios/v2-flat/` (`docs/phase2.md`). Make-up slots fall on the next weekday until the Phase 3 calendar. Gate: the v2 Actions run.
 - Priority presets and officer overrides mapped to 2 to 3 tiers in C and a multiplier in P (ADR 0002 amendment); fairness over the term.
 - Fallback ladder: in-person re-plan, make-up slot, online (only online-capable class types, off by default), cancel.
 - Generator v2: priorities, power cuts, heat-driven AC faults, Saturday make-up slots. All five methods use the same objective.

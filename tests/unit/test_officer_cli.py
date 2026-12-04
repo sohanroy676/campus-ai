@@ -126,3 +126,33 @@ def test_run_with_a_config_stores_its_hash_and_without_one_stores_none(tmp_path:
         with EventStore(db) as store:
             [applied] = [e for e in store.events() if isinstance(e, PlanApplied)]
         assert (applied.config_hash is None) is expected_none
+
+
+def _moved(db: Path) -> set[str]:
+    with EventStore(db) as store:
+        [applied] = [e for e in store.events() if isinstance(e, PlanApplied)]
+    return {a.activity_id for a in applied.plan.assignments} | set(applied.plan.cancelled)
+
+
+def test_a_locked_class_keeps_its_room_and_time(tmp_path: Path) -> None:
+    free = runner.invoke(app, ["incident", str(DEMO), "--method", "greedy", *logs(tmp_path)])
+    assert free.exit_code == 0, free.output
+    assert "net-lab" in _moved(tmp_path / "c.db")  # greedy moves net-lab to make room for ml-lab
+    args = ["--method", "greedy", "--lock", "net-lab", *logs(tmp_path)]
+    locked = runner.invoke(app, ["incident", str(DEMO), *args])
+    assert locked.exit_code == 0, locked.output
+    assert "net-lab" not in _moved(tmp_path / "c.db")
+
+
+@pytest.mark.parametrize(
+    ("lock", "reason"),
+    [("nope", "no such class"), ("ml-lab", "a disruption hits it")],
+)
+def test_lock_refuses_a_class_it_cannot_keep(tmp_path: Path, lock: str, reason: str) -> None:
+    none = tmp_path / "none.json"
+    none.write_text("[]", encoding="utf-8")
+    for command in (["incident", str(DEMO)], ["whatif", str(DEMO), str(none)]):
+        extra = logs(tmp_path) if command[0] == "incident" else []
+        result = runner.invoke(app, [*command, "--method", "greedy", "--lock", lock, *extra])
+        assert result.exit_code == 2
+        assert reason in result.output

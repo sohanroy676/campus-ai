@@ -26,7 +26,7 @@ officer commands. Everything runs offline; nothing is sent outside `var/inbox.db
 | `smartcampus whatif SCENARIO EVENTS [--db]` | Plan as if the events happened; nothing is written |
 | `smartcampus inbox [--role R] [--now MIN]` | Send due escalations; show deliveries and digests |
 
-All take `--config` (a file or `v1.0`, the default). A plan that fires no approval trigger is
+All take `--config` (a file or `v1.0`, the default). `incident`, `replan` and `whatif` take `--lock CLASS` (repeatable) to keep a class at its room and time; a class a disruption hits cannot be locked. A plan that fires no approval trigger is
 applied at once. The simulation has no wall clock: decisions are stamped with the event log's
 clock, and `inbox --now` only says how much time has passed for escalations.
 

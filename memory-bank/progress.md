@@ -137,12 +137,19 @@
   - Late-change trigger now also fires for a class moved earlier to start within 30 minutes (it used only the original start)
   - `tests/golden/test_v1_preset.py`: all 5 methods x 6 small frozen instances match the v1.0 `plan_hash`; ADR 0013, spec sections 4 and 6, `docs/phase1.md`
 
+- Phase 2: priority, fairness, fallback ladder, generator v2 (PRs #15, #16, #17) - 2026-12-04
+  - Priority tiers (kind, year, officer overrides; weighted C, P multiplier) and term fairness in P (ADR 0015); `standard` preset; `smartcampus fairness`
+  - Fallback ladder: make-up slots on the next weekday(s), online for allowed kinds (never labs, practicals or equipment classes), then cancel (ADR 0016); all five methods
+  - Generator v2 (kinds, years, term history, `power_cut`, `heatwave`; ADR 0017); `scenarios/v2/` 225 instances and `scenarios/v2-flat/` (priority off), seeds by load; `tests/golden/test_v2_set.py`; `docs/phase2.md`
+  - Fallback kinds now sorted in scenario JSON (their order followed the string hash seed)
+  - Lock a class: `--lock` on `incident`, `replan`, `whatif` (`coordinator/review.lock_classes`)
+
 ## In progress
 
-- Nothing running. Phases 0 and 1 of the final plan are finished; Phase 2 is next.
+- v2 evaluation in Actions: needs a push to a new `bench/v2` branch (asked the user). Then the Phase 2 gate report in `docs/results/v2/`.
 
 ## Next
 
-- Final plan Phase 2 (priority, fairness, fallback ladder) under a new generator version and its own Actions run. Phase 1 leftovers: inbox in the dashboard, lock a class, 2 to 3 plan alternatives, cost card, weekly fairness report.
+- Phase 2 gate (v2 run). Phase 1 leftovers: inbox in the dashboard, 2 to 3 plan alternatives, cost card.
 - Officer and facilities interviews (ROADMAP "Now").
 - ITC 2019 loader when the data files exist.

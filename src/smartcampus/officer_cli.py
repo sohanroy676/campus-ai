@@ -24,6 +24,7 @@ from smartcampus.coordinator.review import (
     approve,
     current_problem,
     escalate,
+    lock_classes,
     log_event,
     open_incident,
     propose,
@@ -47,6 +48,10 @@ officer = typer.Typer()
 
 DbOption = Annotated[Path, typer.Option(help="Event log (SQLite).")]
 InboxOption = Annotated[Path, typer.Option(help="Inbox log (SQLite): notices and proposals.")]
+LockOption = Annotated[
+    list[str] | None,
+    typer.Option(help="Keep this class at its current room and time (repeat for more)."),
+]
 ConfigOption = Annotated[
     str | None,
     typer.Option(help="Campus configuration: a .toml/.json file or a preset name (v1.0)."),
@@ -97,6 +102,7 @@ def incident(
     config: ConfigOption = None,
     db: DbOption = DEFAULT_DB,
     inbox: InboxOption = DEFAULT_INBOX,
+    lock: LockOption = None,
 ) -> None:
     """Start an incident: log the scenario's disruptions, notify, and propose a plan.
 
@@ -109,7 +115,7 @@ def incident(
     try:
         problem = load_scenario(scenario)
         with EventStore.create_fresh(db) as store, InboxStore.create_fresh(inbox) as box:
-            current = open_incident(problem, store, box, cfg)
+            current = lock_classes(open_incident(problem, store, box, cfg), lock or [])
             outcome = propose(current, store, box, method, cfg)
     except (ScenarioError, InvalidEventError, ValueError) as error:
         raise _fail("incident", 2, error) from error
@@ -162,6 +168,7 @@ def replan(
     config: ConfigOption = None,
     db: DbOption = DEFAULT_DB,
     inbox: InboxOption = DEFAULT_INBOX,
+    lock: LockOption = None,
 ) -> None:
     """Propose another plan for the log as it stands (e.g. after a rejection, with another
     method or configuration). Approving one proposal makes the others stale.
@@ -174,7 +181,8 @@ def replan(
         with EventStore(db) as store, InboxStore(inbox) as box:
             if store.version == 0:
                 raise ValueError(f"{db}: no incident logged; run `smartcampus incident` first")
-            outcome = propose(current_problem(problem, store, cfg), store, box, method, cfg)
+            current = lock_classes(current_problem(problem, store, cfg), lock or [])
+            outcome = propose(current, store, box, method, cfg)
     except (ScenarioError, InvalidEventError, ValueError) as error:
         raise _fail("replan", 2, error) from error
     except (InfeasibleInputError, NoSolutionError) as error:
@@ -246,6 +254,7 @@ def whatif(
         Path | None,
         typer.Option(help="Start from this event log (default: the scenario's own disruptions)."),
     ] = None,
+    lock: LockOption = None,
 ) -> None:
     """Plan as if the events happened, in a sandbox. Nothing is written to any log.
 
@@ -261,7 +270,7 @@ def whatif(
                 raise ValueError(f"{db}: no such event log")
             with EventStore(db) as store:
                 history = store.events()
-        outcome = what_if(problem, history, extra, method, cfg)
+        outcome = what_if(problem, history, extra, method, cfg, locked=lock or [])
     except (ScenarioError, FollowupError, InvalidEventError, ValueError) as error:
         raise _fail("whatif", 2, error) from error
     except (InfeasibleInputError, NoSolutionError) as error:
