@@ -71,3 +71,12 @@ resume from each other's files.
   pushing a config change to a bench branch. The tagged commit for the 405 run is a bench-branch
   commit (or the tag is placed on it); the manifest and every record name that commit.
 - Later phases use the same workflow with their own scenario directory and seeds.
+
+## Update 2026-12-04: CPU-variation result
+The test ran from `bench/eval` (smoke instances x 6 replicas on 7 CPU models; 3 slow large
+instances x 6 replicas on 5). Joint and sequential were identical on all 20 smoke instances, but
+2 of the 3 large instances differed in C or P between replicas (P by up to 33%, sequential's C by 1),
+also on a single CPU model, so the rule "at most 1 of 23" failed. Decision: stay on wall-clock
+limits and report the variation; deterministic limits are not adopted (they would change `solve()`
+and all frozen results, and their quality gate was not run). The report's threats section states
+the measured variation. Details: `docs/results/cpu-variation-2026-12-04.md`.
