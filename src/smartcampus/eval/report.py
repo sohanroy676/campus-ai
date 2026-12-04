@@ -31,7 +31,12 @@ THREATS = (
     "its gains are bought with roughly twice the compute. Stages stop at wall-clock limits, so "
     "plans on the largest instances can depend on CPU speed; every run used one worker and "
     "had its machine to itself. Shards ran on GitHub-hosted runners, which may have different "
-    "CPU models; the Machines section counts runs per CPU model.",
+    "CPU models; the Machines section counts runs per CPU model. A separate check ran the "
+    "smoke instances and three slow large ones six times each: joint and sequential were "
+    "identical on every smoke instance, but on large load-90 instances that stop at a time "
+    "limit, people moved (P) varied by up to 33% between runs and sequential's cancellations by "
+    "1, also on one CPU model (docs/results/cpu-variation-2026-12-04.md). Differences between "
+    "methods smaller than that on large instances are within run-to-run noise.",
     "The primary comparison is joint against sequential on the lexicographic order (win / tie / "
     "loss) with paired Wilcoxon tests on C and P, Holm-adjusted over those two. Every other "
     "test is secondary and Holm-adjusted as one family (per section); p-values are descriptive "
