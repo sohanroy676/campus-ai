@@ -1,6 +1,7 @@
 """Contract-net: a manager announces classes, room agents bid, the manager awards (spec section 9).
 
-Initial auction: classes are announced in order of original start; every room agent bids its
+Initial auction: classes are announced in order of original start (higher priority tiers first
+when configured); every room agent bids its
 placements (cheapest first, `agents/resource.py`) and the manager awards the cheapest bid that the
 validator accepts. Classes not yet awarded count as cancelled during the check, as in greedy.
 
@@ -31,7 +32,7 @@ from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.rules.validator import validate
 from smartcampus.solver.explain import explain_infeasibility
-from smartcampus.solver.objective import evaluate
+from smartcampus.solver.objective import evaluate, handling_order
 from smartcampus.solver.solve import InfeasibleInputError
 
 MAX_ROUNDS = 5
@@ -51,10 +52,7 @@ class _Manager:
         self.version = version
         self.deadline = math.inf  # set once the initial auction is done
         self.agents = [RoomAgent(r) for r in sorted(problem.campus.rooms, key=lambda r: r.id)]
-        self.order = sorted(
-            (problem.activity(a) for a in problem.movable_activity_ids),
-            key=lambda a: (a.start_min, a.id),
-        )
+        self.order = handling_order(problem)
         self.awards: Awards = {}
         self.blockers: Counter[str] = Counter()  # how often the last rejected bids name each class
 

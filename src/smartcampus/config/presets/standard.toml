@@ -1,0 +1,42 @@
+# A starting point for a campus (ADR 0015): priority by kind of class and year of study, fairness
+# over the term, notice bands. Copy it and change the names and numbers to your campus.
+# Every value only sets weights; the hard rules R1 to R8 always hold.
+schema_version = 1
+name = "standard"
+
+[objective]
+# Extra stage-P cost per person for a change announced less than `within_min` minutes ahead.
+notice_bands = [{ within_min = 1440, per_person = 1 }, { within_min = 120, per_person = 2 }]
+same_room_per_person = 0
+# Each earlier move of a cohort this term adds this much per person to moving it again (capped).
+fairness_per_person = 1
+fairness_cap = 3
+
+[priority]
+# Tier 0 normal, 1 high, 2 critical. A class gets the higher of its kind's and its year's tier.
+by_kind = { internal_test = 2, lab = 1, practical = 1 }
+by_year = { 4 = 1 }
+# Cancelling a tier-t class counts cancel_weights[t] times; its people-moved cost is multiplied.
+cancel_weights = [1, 3, 10]
+people_multipliers = [1, 2, 3]
+# Officer overrides, kept with who and why, e.g.
+# overrides = [{ activity_id = "cs401-lab-tue", tier = 2, by = "officer", reason = "lab exam" }]
+overrides = []
+
+[approval]
+enabled = ["cancellation", "people_moved", "cross_building", "late_change", "safety_hold"]
+max_people_moved = 100
+late_change_min = 30
+
+[notifications]
+digest_min = 60
+escalate_after_min = 30
+
+[notifications.routes]
+disruption = { roles = ["officer", "facilities"], severity = "warning" }
+plan_pending = { roles = ["officer"], severity = "warning" }
+plan_applied = { roles = ["officer"], severity = "info" }
+plan_rejected = { roles = ["officer"], severity = "info" }
+plan_stale = { roles = ["officer"], severity = "info" }
+class_changed = { roles = ["people"], severity = "info" }
+escalation = { roles = ["department_head", "officer"], severity = "critical" }

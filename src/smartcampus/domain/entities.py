@@ -108,6 +108,7 @@ class Cohort(FrozenModel):
     id: str
     size: int = Field(gt=0)
     step_free_required: bool = False
+    year: int | None = Field(default=None, ge=1, le=10)  # year of study; None in v1 scenarios
 
 
 class Faculty(FrozenModel):
@@ -125,6 +126,9 @@ class Activity(FrozenModel):
     required_equipment: dict[str, int] = Field(default_factory=dict)
     room_id: str
     start_min: int
+    # What kind of session it is ("lecture", "lab", "tutorial", "internal_test", ...). Priority
+    # presets and the fallback ladder key on it. None in v1 scenarios (left out of the JSON).
+    kind: str | None = Field(default=None, min_length=1, max_length=40)
 
     @model_validator(mode="after")
     def _check_schedule(self) -> Self:

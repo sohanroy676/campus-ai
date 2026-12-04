@@ -18,6 +18,7 @@ from smartcampus.eval.metrics import (
     PLAN,
     RunRecord,
     cancel_everything_values,
+    cancelled_by_tier,
     plan_fingerprint,
 )
 from smartcampus.generator.scenario import load_scenario
@@ -112,6 +113,7 @@ def run_one(
         commit=commit,
         cpu=cpu,
         plan_hash=plan_fingerprint(result.plan),
+        cancelled_by_tier=cancelled_by_tier(problem, result.plan),
         generator_version=generator_version,
         **_settings_fields(method, problem, result.settings),
     )

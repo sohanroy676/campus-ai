@@ -380,6 +380,23 @@ def objective_options(draw: st.DrawFn) -> ObjectiveOptions:
 
 @st.composite
 def phase1_problems(draw: st.DrawFn, *, all_movable: bool = False) -> RecoveryProblem:
-    """`problems()` with Phase 1 additions: loans still out and the optional stage-P terms."""
+    """`problems()` with Phase 1 and 2 additions: loans still out, the optional stage-P terms,
+    priority tiers with their weights, and term fairness with a move history."""
     base = draw(problems(all_movable=all_movable))
-    return evolve(base, loans=draw(loans(base)), objective=draw(objective_options()))
+    options = draw(objective_options())
+    ids = [a.id for a in base.activities]
+    tiers = draw(st.dictionaries(st.sampled_from(ids), st.integers(1, 2), max_size=len(ids)))
+    cancel = draw(st.sampled_from([(1, 1, 1), (1, 2, 2), (1, 3, 10)]))
+    multipliers = draw(st.sampled_from([(1, 1, 1), (1, 2, 3), (1, 1, 5)]))
+    options = options.model_copy(
+        update={
+            "priority_tiers": tiers,
+            "cancel_weights": cancel,
+            "people_multipliers": multipliers,
+            "fairness_per_person": draw(st.integers(0, 2)),
+            "fairness_cap": draw(st.integers(1, 3)),
+        }
+    )
+    cohort_ids = [c.id for c in base.cohorts]
+    history = draw(st.dictionaries(st.sampled_from(cohort_ids), st.integers(0, 4)))
+    return evolve(base, loans=draw(loans(base)), objective=options, prior_moves_this_term=history)
