@@ -1,5 +1,7 @@
 """Propose, approve, reject, replan, what-if: the officer's workflow over the two logs."""
 
+from pathlib import Path
+
 import pytest
 from builders import at, evolve, make_activity, make_problem
 
@@ -7,6 +9,7 @@ from smartcampus.config.model import ApprovalPolicy, CampusConfig, config_hash, 
 from smartcampus.coordinator.approval import Trigger
 from smartcampus.coordinator.review import (
     StaleProposalError,
+    alternatives,
     approve,
     current_problem,
     escalate,
@@ -22,6 +25,7 @@ from smartcampus.domain.entities import Fault, SafetyHold
 from smartcampus.domain.events import PlanApplied, RepairOverrun
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.domain.time import Interval
+from smartcampus.generator.scenario import load_scenario
 from smartcampus.inbox.store import AlreadyDecidedError, InboxStore
 from smartcampus.sim.store import EventStore
 
@@ -212,3 +216,36 @@ def test_lock_refuses_a_class_the_re_plan_would_not_move() -> None:
     problem = evolve(make_problem(activities=(make_activity(), fixed)), faults=(FAULT,))
     with pytest.raises(ValueError, match="does not move it anyway"):
         lock_classes(problem, ["act2"])
+
+
+def test_alternatives_file_every_distinct_plan_and_approving_one_stales_the_rest() -> None:
+    demo = load_scenario(Path(__file__).parents[2] / "scenarios" / "dev" / "ac-failure.json")
+    with EventStore() as store, InboxStore() as box:
+        current = open_incident(demo, store, box, V1)
+        outcomes = alternatives(current, store, box, [Method.GREEDY, Method.JOINT], V1)
+        assert [m for m, _ in outcomes] == [Method.GREEDY, Method.JOINT]  # their plans differ
+        assert all(not o.applied for _, o in outcomes)
+        assert store.state.applied_plans == ()
+        ids = [o.proposal_id for _, o in outcomes]
+        proposals = [box.proposal(i) for i in ids if i is not None]
+        assert all(p.triggers for p in proposals)  # a trigger, or officer_choice
+        approve(proposals[1].id or 0, store, box, V1, by="Officer A")
+        assert box.decision(proposals[0].id or 0) == "stale"
+        [applied] = [e for e in store.events() if isinstance(e, PlanApplied)]
+    assert applied.plan == outcomes[1][1].planned.plan
+
+
+def test_alternatives_drop_a_plan_equal_to_an_earlier_one() -> None:
+    with EventStore() as store, InboxStore() as box:
+        current = open_incident(fault_only(), store, box, V1)
+        [(method, outcome)] = alternatives(current, store, box, [Method.GREEDY] * 2, V1)
+    assert method == Method.GREEDY
+    assert outcome.applied  # one distinct plan and no trigger: applied as `propose` would
+
+
+def test_alternatives_need_one_to_three_methods() -> None:
+    with EventStore() as store, InboxStore() as box:
+        current = open_incident(fault_only(), store, box, V1)
+        for methods in ([], [Method.GREEDY] * 4):
+            with pytest.raises(ValueError, match="1 to 3 methods"):
+                alternatives(current, store, box, methods, V1)

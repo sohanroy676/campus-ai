@@ -12,7 +12,7 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Still open from Phase 0: officer review of 5 plans (waits for the interviews).
 
 ## Phase 1: configuration core (DONE 2026-12-04, ADR 0013)
-- Built: config and v1.0 preset, inbox log, approve/reject/replan/what-if, notice and same-room terms (off by default), equipment-loan fix. Lock a class (`--lock`) and the fairness report (`smartcampus fairness`) were added later. Left over: inbox in the dashboard, 2 to 3 plan alternatives, cost card.
+- Built: config and v1.0 preset, inbox log, approve/reject/replan/what-if, notice and same-room terms (off by default), equipment-loan fix. Added later: lock a class (`--lock`), the fairness report (`smartcampus fairness`), plan alternatives (`replan --method` repeated) and the cost card. Left over: inbox in the dashboard.
 - Original scope:
 - Per-campus config (versioned, validated, hash stored with each plan) and a "v1.0 preset" that reproduces v1.0 plans (golden test).
 - Notifications in their own log (severity, digest, escalation); approve, reject, lock; what-if; plan alternatives; "what it cost" card; fairness report.

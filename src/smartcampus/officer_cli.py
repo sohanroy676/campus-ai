@@ -21,6 +21,7 @@ from smartcampus.coordinator.followups import FollowupError, load_followups
 from smartcampus.coordinator.review import (
     Outcome,
     StaleProposalError,
+    alternatives,
     approve,
     current_problem,
     escalate,
@@ -38,6 +39,7 @@ from smartcampus.generator.scenario import ScenarioError, load_scenario
 from smartcampus.inbox.model import Notice
 from smartcampus.inbox.notifier import deliveries
 from smartcampus.inbox.store import AlreadyDecidedError, InboxStore, UnknownProposalError
+from smartcampus.reporting.cost_card import cost_card, format_cost_card
 from smartcampus.reporting.fairness import fairness_report, format_fairness
 from smartcampus.rules.validator import PlanInvalidError
 from smartcampus.sim.state import InvalidEventError
@@ -78,6 +80,8 @@ def _show_outcome(outcome: Outcome) -> None:
         f"Plan: C {v.cancellations}  P {v.people_moved}  D {v.delay}  K {v.cost}  "
         f"S {v.start_shift}  T {v.tie_break}"
     )
+    for line in format_cost_card(cost_card(outcome.problem, outcome.planned.plan)):
+        typer.echo(line)
     if outcome.applied:
         typer.echo("Applied (no approval trigger fired).")
     elif outcome.proposal_id is not None:
@@ -164,7 +168,10 @@ def event(
 @officer.command()
 def replan(
     scenario: Annotated[Path, typer.Argument(help="The incident's scenario JSON file.")],
-    method: Annotated[Method, typer.Option(help="Recovery method.")] = Method.JOINT,
+    method: Annotated[
+        list[Method] | None,
+        typer.Option(help="Recovery method; repeat (up to 3) to get alternatives side by side."),
+    ] = None,
     config: ConfigOption = None,
     db: DbOption = DEFAULT_DB,
     inbox: InboxOption = DEFAULT_INBOX,
@@ -182,14 +189,18 @@ def replan(
             if store.version == 0:
                 raise ValueError(f"{db}: no incident logged; run `smartcampus incident` first")
             current = lock_classes(current_problem(problem, store, cfg), lock or [])
-            outcome = propose(current, store, box, method, cfg)
+            outcomes = alternatives(current, store, box, method or [Method.JOINT], cfg)
     except (ScenarioError, InvalidEventError, ValueError) as error:
         raise _fail("replan", 2, error) from error
     except (InfeasibleInputError, NoSolutionError) as error:
         raise _fail("replan", 1, f"no plan: {error}") from error
     except PlanInvalidError as error:
         raise _fail("replan", 3, f"internal error: {error}") from error
-    _show_outcome(outcome)
+    if len(outcomes) > 1:
+        typer.echo(f"{len(outcomes)} alternatives; approving one makes the others stale.")
+    for chosen, outcome in outcomes:
+        typer.echo(f"[{chosen.value}]")
+        _show_outcome(outcome)
 
 
 @officer.command(name="approve")

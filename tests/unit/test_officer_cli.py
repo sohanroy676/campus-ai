@@ -156,3 +156,17 @@ def test_lock_refuses_a_class_it_cannot_keep(tmp_path: Path, lock: str, reason: 
         result = runner.invoke(app, [*command, "--method", "greedy", "--lock", lock, *extra])
         assert result.exit_code == 2
         assert reason in result.output
+
+
+def test_replan_files_alternatives_side_by_side_with_their_cost_cards(tmp_path: Path) -> None:
+    args = logs(tmp_path)
+    first = runner.invoke(app, ["incident", str(DEMO), "--method", "greedy", *args])
+    assert "What it costs:" in first.output
+    runner.invoke(app, ["reject", "1", "--by", "A", "--reason", "no", *args])
+    methods = ["--method", "greedy", "--method", "joint"]
+    result = runner.invoke(app, ["replan", str(DEMO), *methods, *args])
+    assert result.exit_code == 0, result.output
+    assert result.output.count("What it costs:") == result.output.count("Plan: C")
+    assert "[greedy]" in result.output
+    too_many = runner.invoke(app, ["replan", str(DEMO), *methods, *methods, *args])
+    assert too_many.exit_code == 2 and "1 to 3 methods" in too_many.output

@@ -20,14 +20,14 @@ officer commands. Everything runs offline; nothing is sent outside `var/inbox.db
 | `smartcampus config [FILE]` | Check a configuration; print it and its hash |
 | `smartcampus incident SCENARIO` | New logs; log the disruptions, notify, propose a plan |
 | `smartcampus event SCENARIO EVENTS` | Log later events; pending plans go stale; propose again |
-| `smartcampus replan SCENARIO` | Another proposal for the same state (other method or config) |
+| `smartcampus replan SCENARIO` | Another proposal for the same state (other method or config); repeat `--method` (up to 3) for alternatives side by side |
 | `smartcampus approve N --by NAME` | Apply proposal N; the others go stale |
 | `smartcampus reject N --by NAME --reason TEXT` | Reject proposal N; the event log is not touched |
 | `smartcampus whatif SCENARIO EVENTS [--db]` | Plan as if the events happened; nothing is written |
 | `smartcampus inbox [--role R] [--now MIN]` | Send due escalations; show deliveries and digests |
 
-All take `--config` (a file or `v1.0`, the default). `incident`, `replan` and `whatif` take `--lock CLASS` (repeatable) to keep a class at its room and time; a class a disruption hits cannot be locked. A plan that fires no approval trigger is
-applied at once. The simulation has no wall clock: decisions are stamped with the event log's
+All take `--config` (a file or `v1.0`, the default). `incident`, `replan` and `whatif` take `--lock CLASS` (repeatable) to keep a class at its room and time; a class a disruption hits cannot be locked. Every plan is shown with a "what it costs" card (classes changed, people, cohorts, other building, equipment moved, shortest notice). A plan that fires no approval trigger is
+applied at once, unless it is one of several alternatives (`officer_choice`). The simulation has no wall clock: decisions are stamped with the event log's
 clock, and `inbox --now` only says how much time has passed for escalations.
 
 ## Walkthrough

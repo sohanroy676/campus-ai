@@ -143,6 +143,7 @@
   - Generator v2 (kinds, years, term history, `power_cut`, `heatwave`; ADR 0017); `scenarios/v2/` 225 instances and `scenarios/v2-flat/` (priority off), seeds by load; `tests/golden/test_v2_set.py`; `docs/phase2.md`
   - Fallback kinds now sorted in scenario JSON (their order followed the string hash seed)
   - Lock a class: `--lock` on `incident`, `replan`, `whatif` (`coordinator/review.lock_classes`)
+  - Plan alternatives (`replan --method A --method B`, up to 3, duplicates dropped, `officer_choice` when no trigger fired) and the cost card (`reporting/cost_card.py`, shown with every plan)
 
 ## In progress
 
@@ -150,6 +151,6 @@
 
 ## Next
 
-- Phase 2 gate (v2 run). Phase 1 leftovers: inbox in the dashboard, 2 to 3 plan alternatives, cost card.
+- Phase 2 gate (v2 run). Phase 1 leftover: inbox in the dashboard.
 - Officer and facilities interviews (ROADMAP "Now").
 - ITC 2019 loader when the data files exist.
