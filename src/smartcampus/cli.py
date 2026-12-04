@@ -30,16 +30,24 @@ app.add_typer(officer)
 def generate(
     size: Annotated[str, typer.Option(help="Campus size: small, medium or large.")] = "small",
     load: Annotated[int, typer.Option(help="Timetable load in percent (10 to 95).")] = 75,
-    severity: Annotated[str, typer.Option(help="Disruption: room, building or hold.")] = "room",
+    severity: Annotated[
+        str,
+        typer.Option(
+            help="Disruption: room, building or hold (version 2 adds power_cut, heatwave)."
+        ),
+    ] = "room",
     seed: Annotated[int, typer.Option(help="Random seed.")] = 1,
     out: Annotated[Path, typer.Option(help="Output directory.")] = Path("scenarios/"),
+    version: Annotated[
+        str, typer.Option("--generator-version", help="Generator version: 1 (v1.0) or 2.")
+    ] = "1",
 ) -> None:
     """Generate a seeded scenario file.
 
     Exit codes: 0 written; 2 bad options.
     """
     try:
-        problem = generate_scenario(size, load, severity, seed)
+        problem = generate_scenario(size, load, severity, seed, version=version)
     except GeneratorError as error:
         typer.echo(f"smartcampus generate: {error}", err=True)
         raise typer.Exit(code=2) from error

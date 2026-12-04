@@ -44,6 +44,7 @@ def test_provenance_records_the_parameters_and_the_generator_version() -> None:
         "size": "small",
         "load": 50,
         "severity": "building",
+        "variant": None,
     }
 
 

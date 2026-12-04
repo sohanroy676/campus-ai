@@ -27,6 +27,7 @@ class Provenance(FrozenModel):
     size: str
     load: int
     severity: str
+    variant: str | None = None  # generator v2: "flat-priority" = the same instance, priority off
 
 
 class NoticeBand(FrozenModel):
