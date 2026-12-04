@@ -32,11 +32,16 @@ Scenarios (pick them in the header too):
   coordinator applying a plan.
 - **Solution Comparison**: the five methods (greedy, sequential repair, contract-net agents,
   re-solve, joint CP-SAT) with cancellations, people moved, delay, equipment cost, classes changed,
-  approval and planning time. Best by the lexicographic score; ties go to joint.
+  approval and planning time; under classes changed, the people touched, with the "what it costs"
+  card (new room, new time, make-up, online, cancelled, cohorts, other building, equipment,
+  shortest notice) as its tooltip. Best by the lexicographic score; ties go to joint.
 - **Updated Campus State**: click a row to preview that plan on the timetable (moved classes in
   green, their old place dashed). Apply writes it to the event log and shows the campus after it.
 - **Performance Metrics**: tiles, bars per method (people moved, cancellations, delay, time) and
   the event log.
+- **Inbox**: the notices the disruption and each applied plan send (to the officer, facilities,
+  cohorts and faculty), newest first, with the default routing. Plans are approved on the
+  dashboard itself; the officer CLI (`docs/phase1.md`) has the full approve and reject workflow.
 
 ## A five-minute script
 

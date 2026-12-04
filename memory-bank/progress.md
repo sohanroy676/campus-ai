@@ -144,6 +144,7 @@
   - Fallback kinds now sorted in scenario JSON (their order followed the string hash seed)
   - Lock a class: `--lock` on `incident`, `replan`, `whatif` (`coordinator/review.lock_classes`)
   - Plan alternatives (`replan --method A --method B`, up to 3, duplicates dropped, `officer_choice` when no trigger fired) and the cost card (`reporting/cost_card.py`, shown with every plan)
+  - Dashboard: Inbox panel (notices from the disruption and each applied plan) and the cost card per proposal (`api/demo.py`)
 
 ## In progress
 
@@ -151,6 +152,6 @@
 
 ## Next
 
-- Phase 2 gate (v2 run). Phase 1 leftover: inbox in the dashboard.
+- Phase 2 gate (v2 run). Phase 1 leftovers are all built.
 - Officer and facilities interviews (ROADMAP "Now").
 - ITC 2019 loader when the data files exist.

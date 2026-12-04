@@ -171,3 +171,29 @@ def test_reset_starts_a_fresh_log(session: DemoSession) -> None:
     session.reset("ac-failure")
     snap = session.snapshot()
     assert snap["version"] == 0 and snap["faults"] == [] and len(snap["steps"]) == 1
+
+
+def test_the_inbox_holds_what_people_were_told_newest_first(session: DemoSession) -> None:
+    assert session.snapshot()["inbox"] == []
+    session.report_fault("AI-Lab-01", "ac_failure", TUE_10, TUE_14)
+    session.propose(Method.JOINT)
+    assert [n["kind"] for n in session.snapshot()["inbox"]] == [
+        "disruption"
+    ]  # proposing tells nobody
+    session.apply(Method.JOINT)
+    inbox = session.snapshot()["inbox"]
+    kinds = [n["kind"] for n in inbox]
+    assert kinds[-1] == "disruption" and "plan_applied" in kinds and "class_changed" in kinds
+    assert all(n["to"] and n["subject"] for n in inbox)
+    session.reset("ac-failure")
+    assert session.snapshot()["inbox"] == []
+
+
+def test_each_proposal_carries_its_cost_card(session: DemoSession) -> None:
+    session.report_fault("AI-Lab-01", "ac_failure", TUE_10, TUE_14)
+    session.propose(Method.GREEDY)
+    proposal = session.snapshot()["proposals"]["greedy"]
+    cost = proposal["cost"]
+    changed = cost["moved_room"] + cost["moved_time"] + cost["makeup"] + cost["online"]
+    assert changed + cost["cancelled"] == proposal["changed"]
+    assert cost["people"] > 0 and cost["cohorts"] >= 1

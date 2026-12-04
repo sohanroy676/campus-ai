@@ -132,6 +132,22 @@ function render() {
   renderComparison();
   renderUpdated();
   renderMetrics();
+  renderInbox();
+}
+
+// The "what it costs" card as one line, for the tooltip on a plan's changed-classes cell.
+function costTip(c) {
+  const notice = c.shortest_notice_min === null ? "-" : `${c.shortest_notice_min} min`;
+  return `New room ${c.moved_room}, new time ${c.moved_time}, make-up ${c.makeup}, online ${c.online}, ` +
+    `cancelled ${c.cancelled}; ${c.cohorts} cohorts, other building ${c.cross_building}, ` +
+    `equipment units ${c.equipment_units}, shortest notice ${notice}`;
+}
+
+function renderInbox() {
+  const items = S.inbox.map((n) =>
+    `<li class="${esc(n.severity)}"><span class="t">${esc(n.at)}</span><span class="badge">${esc(n.kind.replaceAll("_", " "))}</span> ` +
+    `${esc(n.subject)} <span class="muted small">to ${esc(n.to.join(", "))}</span></li>`);
+  $("notices").innerHTML = items.length ? items.join("") : '<li class="muted">No notices yet.</li>';
 }
 
 // The proposals to show: the live ones, or those the last applied plan was chosen from.
@@ -317,7 +333,7 @@ function renderComparison() {
       : '<span class="badge ok">Not needed</span>';
     return `<tr data-method="${m.id}" class="${ui.selected === m.id ? "selected" : ""}">
       <td>${name}</td><td class="num">${v.cancellations}</td><td class="num">${v.people_moved}</td>
-      <td class="num">${v.delay}</td><td class="num">${v.cost}</td><td class="num">${p.changed}</td>
+      <td class="num">${v.delay}</td><td class="num">${v.cost}</td><td class="num" title="${esc(costTip(p.cost))}">${p.changed}<div class="muted small">${p.cost.people} people</div></td>
       <td class="wrap">${approval}</td><td class="num">${p.seconds.toFixed(2)}${p.limit_hit ? " ⏱" : ""}</td>
       <td>${round.live
         ? `<button class="small apply" data-method="${m.id}" ${ui.busy ? "disabled" : ""}>Apply</button>`
