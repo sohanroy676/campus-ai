@@ -86,7 +86,7 @@ src/smartcampus/
   baselines/    greedy, sequential per-domain repair, re-solve from scratch
   agents/       room and equipment agents, contract-net manager
   coordinator/  run, approval triggers, re-planning, recovery loop
-  eval/         metrics, harness, statistics, report, run manifest
+  eval/         metrics, harness, statistics, report, run manifest, shard merge
   reporting/    text and JSON run summaries
   api/          FastAPI app and static page for the demo dashboard
   cli.py        the `smartcampus` command
@@ -163,8 +163,9 @@ Methods are `joint`, `greedy`, `resolve`, `sequential` and `contract_net` (or `a
 log defaults to `var/campus.db`; `run` and `cascade` replace an earlier event log at that path.
 `var/` is gitignored.
 
-The full evaluation on `scenarios/frozen/` (405 instances, all methods) takes many hours; see
-[ADR 0007](docs/adr/0007-implement-first-run-the-full-evaluation-last.md) before starting it.
+The full evaluation on `scenarios/frozen/` (405 instances, all methods) runs in GitHub Actions,
+one job per seed, through the `eval` workflow; `smartcampus merge` combines the shards. See
+[ADR 0012](docs/adr/0012-evaluation-in-github-actions.md).
 
 ### 3. Run the web dashboard
 
@@ -228,6 +229,7 @@ versions; resuming under another commit or environment is refused. Scenarios in
   - [0008 Approval record and re-planning base](docs/adr/0008-approval-record-and-replanning-base.md)
   - [0009 Contract-net limit after the first auction](docs/adr/0009-contract-net-limit-after-first-auction.md)
   - [0011 Demo dashboard without a frontend build](docs/adr/0011-demo-dashboard-without-a-frontend-build.md)
+  - [0012 Evaluation in GitHub Actions](docs/adr/0012-evaluation-in-github-actions.md)
 - [ROADMAP.md](ROADMAP.md): what is done and what is next
 - [CHANGELOG.md](CHANGELOG.md)
 - [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md): rules for contributors and coding agents

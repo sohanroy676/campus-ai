@@ -12,6 +12,7 @@ from smartcampus.eval.stats import (
     limit_counts,
     metric_summaries,
     plan_rate,
+    summarize,
     time_summaries,
 )
 
@@ -28,8 +29,9 @@ THREATS = (
     "Methods are given equal optimisation seconds per size tier after a shared greedy start plan. "
     "Wall time differs: joint costs up to 402 s on large instances against 192 s for greedy, so "
     "its gains are bought with roughly twice the compute. Stages stop at wall-clock limits, so "
-    "plans on the largest instances can depend on CPU speed; all runs used one machine, one "
-    "worker, one job at a time.",
+    "plans on the largest instances can depend on CPU speed; every run used one worker and "
+    "had its machine to itself. Shards ran on GitHub-hosted runners, which may have different "
+    "CPU models; the Machines section counts runs per CPU model.",
     "The primary comparison is joint against sequential on the lexicographic order (win / tie / "
     "loss) with paired Wilcoxon tests on C and P, Holm-adjusted over those two. Every other "
     "test is secondary and Holm-adjusted as one family (per section); p-values are descriptive "
@@ -191,6 +193,38 @@ def _provenance_lines(records: Sequence[RunRecord]) -> list[str]:
     return [*lines, ""]
 
 
+def _machine_lines(records: Sequence[RunRecord]) -> list[str]:
+    """Runs per CPU model, with each method's median wall time on it (when records name a CPU)."""
+    cpus = sorted({r.cpu for r in records if r.cpu})
+    if not cpus:
+        return []
+    methods = _methods(records)
+    lines = [
+        "## Machines",
+        "",
+        "Runs per CPU model; wall time in seconds is the median over solved runs. Sizes are not "
+        "spread evenly over CPUs, so compare times within a size.",
+        "",
+        "| CPU | instances | runs | stopped at a time limit | "
+        + " | ".join(f"{m} wall time" for m in methods)
+        + " |",
+        "|" + "---|" * (4 + len(methods)),
+    ]
+    for cpu in [*cpus, ""]:
+        subset = [r for r in records if r.cpu == cpu]
+        if not subset:
+            continue
+        cells = []
+        for m in methods:
+            t = summarize([r.seconds for r in subset if r.method == m and r.solved])
+            cells.append("-" if t is None else f"{t.median:.1f}")
+        lines.append(
+            f"| {cpu or '(not recorded)'} | {len({r.instance for r in subset})} | {len(subset)} | "
+            f"{sum(r.limit_hit for r in subset)} | " + " | ".join(cells) + " |"
+        )
+    return [*lines, ""]
+
+
 def format_report(records: Sequence[RunRecord]) -> str:
     lines = [
         "# Evaluation report",
@@ -205,5 +239,6 @@ def format_report(records: Sequence[RunRecord]) -> str:
         subset = [r for r in records if r.size == size]
         if subset:
             lines += format_section(subset, f"Size {size}")
+    lines += _machine_lines(records)
     lines += ["## Threats to validity", "", *[f"- {t}" for t in THREATS], ""]
     return "\n".join(lines)

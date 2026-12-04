@@ -1,5 +1,6 @@
 """One evaluation record per (instance, method), stored as one JSON line."""
 
+import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -38,6 +39,11 @@ class RunRecord:
     # Is the final plan no better than the greedy start plan (lexicographic)? Greedy is its own
     # start plan, so it counts; a run without a plan does not.
     start_unimproved: bool = False
+    # The CPU model the run used (stages stop at wall-clock limits, so plans can depend on it) and
+    # a fingerprint of the plan, to tell whether two runs of one instance made the same plan.
+    # Empty in older records and, for the fingerprint, when there is no plan.
+    cpu: str = ""
+    plan_hash: str = ""
 
     @property
     def solved(self) -> bool:
@@ -60,6 +66,23 @@ class RunRecord:
             imputed=StageValues(**imputed),
             **data,
         )
+
+
+def plan_fingerprint(plan: Plan) -> str:
+    """SHA-256 of what a plan decides: assignments, cancellations and moves, in a fixed order.
+
+    The log version and the status are left out: they say when and how the plan was applied, not
+    what it does, so the same decisions give the same fingerprint on any run.
+    """
+    content = {
+        "assignments": sorted([a.activity_id, a.room_id, a.start_min] for a in plan.assignments),
+        "cancelled": sorted(plan.cancelled),
+        "moves": sorted(
+            [m.pool_id, m.activity_id, m.units, m.start_min, m.end_min] for m in plan.moves
+        ),
+    }
+    text = json.dumps(content, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def cancel_everything_values(problem: RecoveryProblem) -> StageValues:

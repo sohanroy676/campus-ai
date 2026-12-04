@@ -1,7 +1,7 @@
 # ADR-0007: Implement every feature first, run the full evaluation once at the end
 
 ## Status
-Accepted
+Accepted; the single-machine run-safety steps are replaced by ADR 0012 (evaluation in GitHub Actions)
 
 ## Date
 2026-10-30

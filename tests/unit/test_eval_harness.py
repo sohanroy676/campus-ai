@@ -5,8 +5,16 @@ from pathlib import Path
 import pytest
 
 from smartcampus.coordinator.run import Method
+from smartcampus.domain.plan import Assignment, EquipmentMove, Plan, PlanStatus
 from smartcampus.eval.harness import RESULTS_FILE, code_version, read_results, run_eval, run_one
-from smartcampus.eval.metrics import NO_PLAN, PLAN, RunRecord, cancel_everything_values
+from smartcampus.eval.manifest import current_environment
+from smartcampus.eval.metrics import (
+    NO_PLAN,
+    PLAN,
+    RunRecord,
+    cancel_everything_values,
+    plan_fingerprint,
+)
 from smartcampus.eval.report import format_report
 from smartcampus.generator.scenario import load_scenario
 from smartcampus.generator.synth import GENERATOR_VERSION, generate_scenario
@@ -167,3 +175,65 @@ def test_the_report_names_the_code_and_warns_about_mixed_versions(tmp_path: Path
     assert "bbbbbbbbbbbb+dirty" in mixed and "WARNING: records come from 2 code version" in mixed
     unstamped = format_report([a, run_one("s3", problem, Method.GREEDY)])
     assert "1 run(s) carry no commit" in unstamped
+
+
+def test_records_name_the_cpu_and_fingerprint_the_plan(scenarios: Path, tmp_path: Path) -> None:
+    records = run_eval(scenarios, [Method.GREEDY, Method.JOINT], tmp_path / "out")
+    assert {r.cpu for r in records} == {current_environment().cpu}
+    assert all(re.fullmatch(r"[0-9a-f]{64}", r.plan_hash) for r in records)
+    # the same plan run again gets the same fingerprint (the demo is solved to optimality)
+    again = run_one("demo", load_scenario(DEMO), Method.JOINT)
+    assert again.plan_hash == next(r.plan_hash for r in records if r.method == "joint")
+
+
+def test_a_run_without_a_plan_has_no_fingerprint(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_plan(*args: object, **kwargs: object) -> None:
+        raise NoSolutionError("no solution found within 30 s")
+
+    monkeypatch.setattr("smartcampus.eval.harness.run_scenario", no_plan)
+    record = run_one("s", load_scenario(DEMO), Method.JOINT, cpu="some cpu")
+    assert record.plan_hash == "" and record.cpu == "some cpu"
+
+
+def test_the_fingerprint_ignores_order_version_and_status_but_not_decisions() -> None:
+    a1 = Assignment(activity_id="a", room_id="r1", start_min=480)
+    a2 = Assignment(activity_id="b", room_id="r2", start_min=540)
+    move = EquipmentMove(pool_id="p", activity_id="a", units=1, start_min=480, end_min=540)
+    plan = Plan(
+        based_on_version=3, assignments=(a1, a2), cancelled=frozenset({"c", "d"}), moves=(move,)
+    )
+    same = Plan(
+        based_on_version=9,
+        assignments=(a2, a1),
+        cancelled=frozenset({"d", "c"}),
+        moves=(move,),
+        status=PlanStatus.APPLIED,
+    )
+    assert plan_fingerprint(plan) == plan_fingerprint(same)
+    other_room = plan.model_copy(
+        update={"assignments": (a1.model_copy(update={"room_id": "r9"}), a2)}
+    )
+    other_start = plan.model_copy(
+        update={"assignments": (a1.model_copy(update={"start_min": 510}), a2)}
+    )
+    fewer_cancelled = plan.model_copy(update={"cancelled": frozenset({"c"})})
+    no_move = plan.model_copy(update={"moves": ()})
+    more_units = plan.model_copy(update={"moves": (move.model_copy(update={"units": 2}),)})
+    hashes = {
+        plan_fingerprint(p)
+        for p in (plan, other_room, other_start, fewer_cancelled, no_move, more_units)
+    }
+    assert len(hashes) == 6
+
+
+def test_older_records_load_without_cpu_and_fingerprint() -> None:
+    line = (
+        '{"imputed": {"cancellations": 1, "cost": 0, "delay": 0, "people_moved": 0, '
+        '"start_shift": 0, "tie_break": 0}, "instance": "x", "load": 50, "method": "greedy", '
+        '"reason": "", "seconds": 1.0, "seed": 1, "severity": "room", "size": "small", '
+        '"start_plan_seconds": 0.0, "status": "no_plan", "values": null, "commit": "abc", '
+        '"limit_hit": true, "start_unimproved": false}'
+    )
+    record = RunRecord.from_json(line)
+    assert record.cpu == "" and record.plan_hash == ""
+    assert RunRecord.from_json(record.to_json()) == record
