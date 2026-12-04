@@ -9,7 +9,10 @@ Continue work on campus-ai (D:\Programming\campus-ai). CLAUDE.md and the memory-
 - Large re-check (`docs/results/large-recheck-2026-10-31.md`): contract-net C0 and resolve C0 on the three load-90 large instances.
 - The code is READY TO FREEZE but the user has not said so. Not done on purpose: tag, dry run, full run.
 
-## Next steps, in order
+## Update 2026-12-04
+The full run now goes to GitHub Actions (ADR 0012, proposed), not one machine; ignore the single-machine run-safety steps below. Do Phase 0 of `ROADMAP.md` first: CPU model from `/proc/cpuinfo`, `cpu` and `plan_hash` in records, `merge` command, `eval.yml` with 15 seed shards, PR to `main`, dispatch test, CPU-variation test, then freeze. Ask before pushing, opening the PR or tagging.
+
+## Next steps, in order (single-machine version, superseded)
 1. Wait for the user to say the code is frozen. Then tag the commit (for example `v1.0-eval`), run the dry run on `scenarios/smoke/` with all five methods, `report.md` included, at the tagged commit; check it by eye; kill it once and confirm it resumes; delete those results.
 2. Start the full run only on the user's word: clean tree, empty `results/`, sleep disabled, memory log and Monitor, one timed job at a time (ADR 0007): `uv run smartcampus eval scenarios/frozen/ --methods all --out results/ > var/eval.log 2>&1` in the background, Monitor `var/eval.log` (cover failure strings). Re-estimate the time after the first 40 large records. Bug policy: a fix to shared code restarts the run; a fix inside one method deletes and re-runs only that method (ADR 0007).
 3. Then copy `report.md` and a CSV into `docs/results/` and write the reading: plan rate per method and size, the primary comparison (joint vs sequential, C and P, Holm), the secondary family, sensitivity view, `limit_hit` and `start_unimproved` counts, remaining no-plans as a solver limit, threats to validity.

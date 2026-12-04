@@ -124,9 +124,11 @@
   - Six panels: Campus Overview, Incident Panel, Agent Activity, Solution Comparison, Updated Campus State, Performance Metrics; scenarios `ac-failure`, `ac-cascade`, `generated-small` (small, load 75, room, seed 2: joint 38 people moved, greedy 109)
   - ADR 0011, `docs/demo.md`; tests `tests/unit/test_api_demo.py`, `test_api_app.py` (real uvicorn server + urllib; Starlette's TestClient would need another package)
 
+- Planning docs, 2026-12-04 (no code changed): ROADMAP rewritten for the product goal; ADR 0012 (evaluation in GitHub Actions) and ADR 0013 (widen the brief), both Proposed; projectBrief and activeContext updated. Research report: https://claude.ai/artifact/WcZvsE9XYUVfMjQKMqGm1Y; final plan: https://claude.ai/artifact/CgxUuJkPev4Q8tjbyG5VCr
+
 ## In progress
 
-- Next: the cheap checks (about 20 instances for contract-net, one seed per cell), then the freeze and the full run (ADR 0007).
+- Next: Phase 0 of `ROADMAP.md` (eval and workflow changes by PR, dispatch test, CPU-variation test, then freeze and the 405 run in Actions; ADR 0012). The older cheap checks are done.
 
 ## Next
 

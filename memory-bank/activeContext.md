@@ -44,8 +44,10 @@ Branch `feature/freeze-prep` (from `main` 0501b34, CI on main green: `checks` an
 ## Demo dashboard (2026-10-31)
 - `smartcampus demo` serves the live dashboard (ADR 0011, `docs/demo.md`). It only reads the frozen code paths (`plan_with_method`, `replan_problem`, `assess`, validator); no rule logic in `api/`. fastapi and uvicorn are in the dev group too, so CI covers `api/`.
 
-## Next step
-User says the code is frozen -> tag the commit -> dry run on `scenarios/smoke/` (all methods, report.md, check by eye, kill and resume once, delete the results) -> full run per ADR 0007 (clean tree, empty `results/`, sleep disabled, memory log, one job at a time). Estimate about 20 h, up to 30 h. Optional before: results page, ITC 2019 loader (only with data files), `approve`/`reject` command.
+## Next step (updated 2026-12-04)
+The eval now runs in GitHub Actions, not on one machine (ADR 0012 proposed; the user has no machine for 20 to 30 h). Before the freeze tag: Linux CPU model from `/proc/cpuinfo`, `cpu` and `plan_hash` in `RunRecord`, `merge` command, `eval.yml` (15 seed shards by `--pattern "*-s<N>.json"`) merged to `main` by PR, then a one-shard dispatch test and a CPU-variation test (6 replicas, at least 2 CPU models). Notifications must use their own log (a sim event would make pending plans stale). Plan: `ROADMAP.md`. Pushing, PRs and tags still need the user's yes.
+
+Older plan (single machine, superseded by ADR 0012 for where it runs): user says the code is frozen -> tag the commit -> dry run on `scenarios/smoke/` (all methods, report.md, check by eye, kill and resume once, delete the results) -> full run per ADR 0007 (clean tree, empty `results/`, sleep disabled, memory log, one job at a time). Estimate about 20 h, up to 30 h. Optional before: results page, ITC 2019 loader (only with data files), `approve`/`reject` command.
 
 ## Large check (2026-10-31)
 - One seed per cell on large done (`docs/results/large-check-2026-10-31.md`): no joint or greedy no-plan. Two open issues before the freeze: (1) contract-net's cap (tier total) is shorter than greedy's own first auction on `large-l90-building-s2` (192 s against 180 s), so it ends worse than greedy; (2) resolve returns cancel-everything or heavy-cancel plans on large with status `plan`. Both await the user's decision. Joint takes up to 402 s on large, so the 24 to 36 hour estimate is probably low.
