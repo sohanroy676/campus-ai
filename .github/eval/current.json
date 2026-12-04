@@ -4,5 +4,5 @@
   "pattern": "*-s{seed}.json",
   "methods": "all",
   "replicas": 1,
-  "expect": ""
+  "expect": "5"
 }
