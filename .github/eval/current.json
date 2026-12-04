@@ -1,7 +1,7 @@
 {
-  "scenarios": "scenarios/smoke",
-  "seeds": "201-220",
-  "pattern": "*-s{seed}.json",
+  "scenarios": "scenarios/frozen",
+  "seeds": "1-3",
+  "pattern": "large-l90-building-s{seed}.json",
   "methods": "all",
   "replicas": 6,
   "expect": ""
