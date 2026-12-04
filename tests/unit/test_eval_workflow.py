@@ -111,7 +111,10 @@ def test_the_workflow_keeps_results_when_a_job_fails() -> None:
     yaml = pytest.importorskip("yaml")
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     triggers = workflow[True]  # YAML reads the key "on" as true
-    assert set(triggers) == {"workflow_dispatch"}  # never on push
+    # only a push to a bench/* branch that changes the config starts a run: never main
+    assert set(triggers) == {"push"}
+    assert triggers["push"]["branches"] == ["bench/**"]
+    assert triggers["push"]["paths"] == [".github/eval/current.json"]
     shard = workflow["jobs"]["shard"]
     assert shard["strategy"]["fail-fast"] is False
     assert shard["timeout-minutes"] == 345
@@ -122,3 +125,44 @@ def test_the_workflow_keeps_results_when_a_job_fails() -> None:
     assert shard["runs-on"] == "ubuntu-24.04"  # pinned, not ubuntu-latest
     assert "uv sync --frozen" in steps["Python and dependencies"]["run"]
     assert workflow["permissions"] == {"contents": "read"}
+
+
+def _config(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPTS / "eval_config.py"), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_committed_config_is_valid_and_is_a_small_smoke_run() -> None:
+    result = _config(str(ROOT / ".github" / "eval" / "current.json"))
+    assert result.returncode == 0, result.stderr
+    assert "scenarios=scenarios/smoke" in result.stdout and "replicas=1" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"scenarios": "../elsewhere"},
+        {"scenarios": "/etc"},
+        {"seeds": "1;rm -rf /"},
+        {"methods": "all && echo hi"},
+        {"expect": "many"},
+        {"replicas": 0},
+    ],
+)
+def test_a_bad_config_is_refused_before_any_runner_starts(tmp_path: Path, change: dict) -> None:
+    config = json.loads((ROOT / ".github" / "eval" / "current.json").read_text(encoding="utf-8"))
+    config.update(change)
+    path = tmp_path / "c.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    result = _config(str(path))
+    assert result.returncode == 2 and "eval_config" in result.stderr
+
+
+def test_a_config_with_missing_or_extra_keys_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "c.json"
+    path.write_text('{"seeds": "1"}', encoding="utf-8")
+    assert _config(str(path)).returncode == 2

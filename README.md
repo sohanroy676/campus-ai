@@ -164,7 +164,7 @@ log defaults to `var/campus.db`; `run` and `cascade` replace an earlier event lo
 `var/` is gitignored.
 
 The full evaluation on `scenarios/frozen/` (405 instances, all methods) runs in GitHub Actions,
-one job per seed, through the `eval` workflow; `smartcampus merge` combines the shards. See
+one job per seed, through the `eval` workflow (started from a `bench/*` branch, never main); `smartcampus merge` combines the shards. See
 [ADR 0012](docs/adr/0012-evaluation-in-github-actions.md).
 
 ### 3. Run the web dashboard

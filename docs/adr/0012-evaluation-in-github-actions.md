@@ -19,7 +19,7 @@ which plan was made, only its scores. A job can be cancelled or time out, and Ac
 resume from each other's files.
 
 ## Decision
-- **Shards.** `.github/workflows/eval.yml` (dispatch only, never on push) runs one job per seed:
+- **Shards.** `.github/workflows/eval.yml` (starts only from a push to a `bench/*` branch that changes `.github/eval/current.json`, which holds the scenario directory, seeds, pattern, methods, replicas and expected count; never on main, no dispatch trigger, the pattern the mac-world benchmarks use) runs one job per seed:
   15 jobs for the 405 set, each running all 27 cells x 5 methods for its seed with the existing
   `smartcampus eval --pattern "*-s<seed>.json"`. One job per runner, `num_workers=1`, no lanes
   inside a job, because the CPU is part of the result. The runner is pinned (`ubuntu-24.04`), as
@@ -67,6 +67,7 @@ resume from each other's files.
 - ADR 0007's run-safety steps 3 to 6 (Windows sleep settings, memory log, kill and resume on one
   machine, one job at a time) no longer apply; steps 1 and 2 (clean tagged commit, manifest) are
   enforced by the workflow and by `merge`. Its mid-run bug policy still applies, per shard.
-- The workflow must be on the default branch before it can be dispatched, so it lands by PR
-  before the dispatch test.
+- Runs never happen on main: the workflow's push trigger names `bench/**`, so a run is started by
+  pushing a config change to a bench branch. The tagged commit for the 405 run is a bench-branch
+  commit (or the tag is placed on it); the manifest and every record name that commit.
 - Later phases use the same workflow with their own scenario directory and seeds.

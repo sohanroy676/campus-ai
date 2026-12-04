@@ -1,4 +1,6 @@
-# Evaluation in GitHub Actions (ADR 0012). Dispatched by hand or through the API; never on push.
+# Evaluation in GitHub Actions (ADR 0012). Runs only from a bench/* branch, never from main:
+# push a change to .github/eval/current.json on a branch named bench/<something> to start a run
+# (the same pattern as the mac-world benchmarks). There is no dispatch trigger and no run on main.
 # One job per (seed, replica) runs every method on the scenarios matching `pattern`, on its own runner
 # (stages stop at wall-clock limits, so jobs never share a machine). Each job uploads its results
 # even when it fails, times out or is cancelled, and also prints them into its log as base64.
@@ -11,26 +13,9 @@
 name: eval
 
 on:
-  workflow_dispatch:
-    inputs:
-      scenarios:
-        description: "Scenario directory"
-        default: "scenarios/frozen"
-      seeds:
-        description: "Seeds, one job each: ranges and commas (1-15, 201-220, 2,5)"
-        default: "1-15"
-      pattern:
-        description: "Scenario file pattern per job; {seed} is replaced"
-        default: "*-s{seed}.json"
-      methods:
-        description: "Methods (comma-separated) or all"
-        default: "all"
-      replicas:
-        description: "Runs per seed (1 = evaluation and merge; more = CPU-variation test)"
-        default: "1"
-      expect:
-        description: "Records the merged set must hold (empty = no check)"
-        default: ""
+  push:
+    branches: ["bench/**"]
+    paths: [".github/eval/current.json"]
 
 permissions:
   contents: read
@@ -46,14 +31,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
+      scenarios: ${{ steps.m.outputs.scenarios }}
+      methods: ${{ steps.m.outputs.methods }}
+      replicas: ${{ steps.m.outputs.replicas }}
+      expect: ${{ steps.m.outputs.expect }}
     steps:
       - uses: actions/checkout@v4
       - id: m
-        env:
-          SEEDS: ${{ inputs.seeds }}
-          PATTERN: ${{ inputs.pattern }}
-          REPLICAS: ${{ inputs.replicas }}
-        run: echo "matrix=$(python3 .github/scripts/eval_matrix.py "$SEEDS" "$PATTERN" "$REPLICAS")" >> "$GITHUB_OUTPUT"
+        run: python3 .github/scripts/eval_config.py .github/eval/current.json >> "$GITHUB_OUTPUT"
 
   shard:
     needs: prep
@@ -93,8 +78,8 @@ jobs:
       - name: Evaluate
         timeout-minutes: 300
         env:
-          SCENARIOS: ${{ inputs.scenarios }}
-          METHODS: ${{ inputs.methods }}
+          SCENARIOS: ${{ needs.prep.outputs.scenarios }}
+          METHODS: ${{ needs.prep.outputs.methods }}
           PATTERN: ${{ matrix.pattern }}
         run: |
           mkdir -p "$OUT"
@@ -117,7 +102,7 @@ jobs:
 
   merge:
     needs: [prep, shard]
-    if: ${{ always() && inputs.replicas == '1' && needs.prep.result == 'success' }}
+    if: ${{ always() && needs.prep.outputs.replicas == '1' && needs.prep.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -139,8 +124,8 @@ jobs:
 
       - name: Merge
         env:
-          METHODS: ${{ inputs.methods }}
-          EXPECT: ${{ inputs.expect }}
+          METHODS: ${{ needs.prep.outputs.methods }}
+          EXPECT: ${{ needs.prep.outputs.expect }}
         run: |
           set -o pipefail
           args=(shards/ --out merged/ --methods "$METHODS")
