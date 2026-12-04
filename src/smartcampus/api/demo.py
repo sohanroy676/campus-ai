@@ -17,11 +17,12 @@ no rule is checked here: offers are judged by `rules.validator`.
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from smartcampus.agents.resource import Bid, RoomAgent
+from smartcampus.config.model import preset
 from smartcampus.coordinator.approval import triggers
 from smartcampus.coordinator.replan import replan_problem
 from smartcampus.coordinator.run import Method, Planned, plan_with_method
@@ -40,6 +41,10 @@ from smartcampus.domain.time import DAY_NAMES, DAYS, Interval, day_of, format_mi
 from smartcampus.generator.scenario import load_scenario
 from smartcampus.generator.synth import generate_scenario
 from smartcampus.impact.derive import assess
+from smartcampus.inbox.model import Notice
+from smartcampus.inbox.notifier import for_applied, for_event
+from smartcampus.inbox.store import InboxStore
+from smartcampus.reporting.cost_card import cost_card
 from smartcampus.reporting.summary import STAGE_LABELS
 from smartcampus.rules.registry import ALL_RULES
 from smartcampus.rules.validator import validate
@@ -65,6 +70,8 @@ METHOD_LABELS = {
     Method.RESOLVE: "Re-solve from scratch",
     Method.JOINT: "Joint CP-SAT",
 }
+NOTIFY = preset("v1.0").notifications  # who hears of what: the default routing
+INBOX_SHOWN = 40  # latest notices in the snapshot
 TIE_ORDER = (Method.JOINT, Method.SEQUENTIAL, Method.CONTRACT_NET, Method.RESOLVE, Method.GREEDY)
 FAULT_KINDS = {
     "ac_failure": "AC failure",
@@ -151,6 +158,7 @@ class DemoSession:
 
     def __init__(self, scenario_id: str = "ac-failure") -> None:
         self.store: EventStore | None = None
+        self.inbox: InboxStore | None = None
         self.reset(scenario_id)
 
     # ----- setup -----------------------------------------------------------------------------
@@ -160,8 +168,7 @@ class DemoSession:
             raise DemoError(f"unknown scenario {scenario_id!r}")
         scenario = SCENARIOS[scenario_id]
         problem = scenario.load()
-        if self.store is not None:
-            self.store.close()
+        self.close()
         self.scenario = scenario
         self.original = problem
         # The normal campus: the scenario's timetable without its disruptions.
@@ -170,6 +177,7 @@ class DemoSession:
         )
         self.clock = problem.plan_time_min
         self.store = EventStore()
+        self.inbox = InboxStore()  # notices only: the dashboard decides plans itself
         self.proposals: dict[Method, Proposal] = {}
         self.applied: list[dict[str, Any]] = []
         self.last_round: dict[str, Any] | None = None  # the proposals a plan was applied from
@@ -191,11 +199,18 @@ class DemoSession:
         self.steps.append(step)
         return step
 
+    def _notify(self, notices: list[Notice]) -> None:
+        assert self.inbox is not None
+        for notice in notices:
+            self.inbox.add_notice(notice)
+
     def _append(self, event: Event) -> None:
         try:
             self._store.append(event)
         except InvalidEventError as error:
             raise DemoError(str(error)) from error
+        if not isinstance(event, PlanApplied):  # plans are announced by `apply`
+            self._notify(for_event(event, NOTIFY))
         self.clock = event.at_min
         self.last_round = None
         stale = [m for m, p in self.proposals.items() if p.version != self._store.version]
@@ -429,6 +444,8 @@ class DemoSession:
         changes = self._changes(proposal)  # against the problem the plan was built for
         recommended = self.recommended()
         shown = {m.value: self._proposal_dict(p) for m, p in self.proposals.items()}
+        problem = self.current_problem()
+        assert problem is not None
         self._append(
             PlanApplied(
                 version=self._store.version,
@@ -437,6 +454,7 @@ class DemoSession:
                 approval=Approval(approver=approver, triggers=proposal.triggers),
             )
         )
+        self._notify(for_applied(problem, proposal.plan, self.clock, NOTIFY))
         moved = sum(1 for c in changes if c["after"] is not None and c["changed"])
         cancelled = sum(1 for c in changes if c["after"] is None)
         self.applied.append(
@@ -519,6 +537,8 @@ class DemoSession:
             return out
         planned = proposal.planned
         changes = self._changes(proposal)
+        problem = self.current_problem()
+        assert problem is not None
         return {
             **out,
             "values": _values_dict(proposal.values),
@@ -538,6 +558,7 @@ class DemoSession:
             },
             "cancelled": sorted(proposal.plan.cancelled),
             "online": sorted(proposal.plan.online),
+            "cost": asdict(cost_card(problem, proposal.plan)),
         }
 
     def _timetable(self) -> list[dict[str, Any]]:
@@ -710,13 +731,31 @@ class DemoSession:
                 for e in self._store.events()
             ],
             "steps": [s.as_dict() for s in self.steps],
+            "inbox": self._inbox(),
             "suggested_incident": self.suggested_incident(),
         }
+
+    def _inbox(self) -> list[dict[str, Any]]:
+        """The latest notices, newest first (what the officer, staff and students were told)."""
+        assert self.inbox is not None
+        return [
+            {
+                "at": format_minute(n.at_min),
+                "kind": n.kind,
+                "severity": n.severity,
+                "to": list(n.recipients),
+                "subject": n.subject,
+            }
+            for n in reversed(self.inbox.notices()[-INBOX_SHOWN:])
+        ]
 
     def close(self) -> None:
         if self.store is not None:
             self.store.close()
             self.store = None
+        if self.inbox is not None:
+            self.inbox.close()
+            self.inbox = None
 
 
 def _by_start(activity: Activity) -> tuple[int, str]:
