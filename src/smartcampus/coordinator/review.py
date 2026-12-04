@@ -20,6 +20,7 @@ from smartcampus.coordinator.replan import replan_problem
 from smartcampus.coordinator.run import Method, Planned, plan_with_method, seed_disruptions
 from smartcampus.domain.events import Approval, Event, PlanApplied
 from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.impact.derive import assess
 from smartcampus.inbox.model import Decision, Notice, Proposal
 from smartcampus.inbox.notifier import (
     due_escalations,
@@ -55,6 +56,30 @@ class Outcome:
 def base_problem(problem: RecoveryProblem) -> RecoveryProblem:
     """The scenario without its disruptions: what every re-plan starts from."""
     return RecoveryProblem.model_validate({**dict(problem), "faults": (), "holds": ()})
+
+
+def lock_classes(problem: RecoveryProblem, activity_ids: Sequence[str]) -> RecoveryProblem:
+    """The problem with these classes kept at their current room and time (an officer's lock).
+
+    Only a class the re-plan may move can be locked, and not one a disruption hits: it cannot
+    keep a room that is out of use. Raises `ValueError` naming the class otherwise.
+    """
+    if not activity_ids:
+        return problem
+    known = {a.id for a in problem.activities}
+    affected = assess(problem).affected
+    for activity_id in activity_ids:
+        if activity_id not in known:
+            raise ValueError(f"cannot lock {activity_id!r}: no such class")
+        if activity_id in affected:
+            raise ValueError(
+                f"cannot lock {activity_id!r}: a disruption hits it, so it cannot keep its room "
+                "and time"
+            )
+        if activity_id not in problem.movable_activity_ids:
+            raise ValueError(f"cannot lock {activity_id!r}: this re-plan does not move it anyway")
+    movable = problem.movable_activity_ids - frozenset(activity_ids)
+    return RecoveryProblem.model_validate({**dict(problem), "movable_activity_ids": movable})
 
 
 def _send(inbox: InboxStore, notices: Sequence[Notice]) -> tuple[Notice, ...]:
@@ -209,6 +234,7 @@ def what_if(
     method: Method,
     config: CampusConfig,
     settings: SolverSettings | None = None,
+    locked: Sequence[str] = (),
 ) -> Outcome:
     """Plan as if `extra` happened after `history`, in a throw-away log; nothing is written.
 
@@ -232,6 +258,7 @@ def what_if(
             current = replan_problem(base, sandbox.state)
         else:
             current = sandbox.state.problem(apply_config(base_problem(problem), config))
+        current = lock_classes(current, locked)
         planned = plan_with_method(current, method, sandbox.version, settings)
     fired = triggers(current, planned.plan, config.approval)
     at_min = current.plan_time_min

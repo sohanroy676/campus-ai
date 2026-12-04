@@ -10,6 +10,7 @@ from smartcampus.coordinator.review import (
     approve,
     current_problem,
     escalate,
+    lock_classes,
     log_event,
     open_incident,
     propose,
@@ -179,3 +180,35 @@ def test_what_if_on_the_scenario_alone_matches_a_real_incident() -> None:
     real_box.close()
     assert sandbox.planned.plan == real.planned.plan
     assert sandbox.values == real.values
+
+
+def test_lock_keeps_a_movable_class_out_of_the_re_plan() -> None:
+    other = make_activity(id="act2", cohort_id="c2", faculty_ids=("f2",), room_id="A2")
+    problem = evolve(
+        make_problem(
+            activities=(make_activity(), other), movable_activity_ids=frozenset({"act1", "act2"})
+        ),
+        faults=(FAULT,),
+    )
+    locked = lock_classes(problem, ["act2"])
+    assert locked.movable_activity_ids == {"act1"}
+    assert lock_classes(problem, []) is problem
+    result = what_if(problem, [], [], Method.JOINT, V1, locked=["act2"])
+    assert "act2" not in {a.activity_id for a in result.planned.plan.assignments}
+    assert "act2" not in result.planned.plan.cancelled
+
+
+@pytest.mark.parametrize(
+    ("activity_id", "reason"),
+    [("ghost", "no such class"), ("act1", "a disruption hits it")],
+)
+def test_lock_refuses_unknown_and_disrupted_classes(activity_id: str, reason: str) -> None:
+    with pytest.raises(ValueError, match=reason):
+        lock_classes(fault_only(), [activity_id])
+
+
+def test_lock_refuses_a_class_the_re_plan_would_not_move() -> None:
+    fixed = make_activity(id="act2", cohort_id="c2", faculty_ids=("f2",), start_min=at(1, 14))
+    problem = evolve(make_problem(activities=(make_activity(), fixed)), faults=(FAULT,))
+    with pytest.raises(ValueError, match="does not move it anyway"):
+        lock_classes(problem, ["act2"])
