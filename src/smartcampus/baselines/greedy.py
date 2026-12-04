@@ -1,11 +1,11 @@
 """Greedy baseline: one class at a time, each takes the cheapest placement that keeps validity.
 
-Classes are handled in order of original start. For each one every (room, start) is ranked by the
-solver's own per-placement costs in the order P, D, K, S, T (`solver/objective.py`), then tried in
-that order until the validator accepts it. Classes not yet handled count as cancelled during the
-check, which can only relax the rules, so an accepted placement never breaks an earlier one.
-A class with no valid placement is cancelled. The baseline never looks ahead: an early class can
-take the only room a later class needed.
+Classes are handled in order of original start (higher priority tiers first when configured).
+For each one every (room, start) is ranked by the solver's own per-placement costs in the order
+P, D, K, S, T (`solver/objective.py`), then tried in that order until the validator accepts it.
+Classes not yet handled count as cancelled during the check, which can only relax the rules, so
+an accepted placement never breaks an earlier one. A class with no valid placement is cancelled.
+The baseline never looks ahead: an early class can take the only room a later class needed.
 """
 
 from smartcampus.agents.equipment import propose_moves
@@ -16,6 +16,7 @@ from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.rules._shared import valid_starts
 from smartcampus.rules.validator import validate
 from smartcampus.solver.explain import explain_infeasibility
+from smartcampus.solver.objective import handling_order
 from smartcampus.solver.solve import InfeasibleInputError
 
 type Candidate = tuple[tuple[int, ...], Room, int, tuple[EquipmentMove, ...]]
@@ -23,10 +24,7 @@ type Candidate = tuple[tuple[int, ...], Room, int, tuple[EquipmentMove, ...]]
 
 def greedy(problem: RecoveryProblem, *, based_on_version: int = 0, random_seed: int = 42) -> Plan:
     """A valid plan, or `InfeasibleInputError` if the input already breaks a hard rule."""
-    order = sorted(
-        (problem.activity(a) for a in problem.movable_activity_ids),
-        key=lambda a: (a.start_min, a.id),
-    )
+    order = handling_order(problem)
     pending = {a.id for a in order}
     assignments: list[Assignment] = []
     moves: list[EquipmentMove] = []

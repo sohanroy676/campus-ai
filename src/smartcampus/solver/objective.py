@@ -60,6 +60,38 @@ def leaves_course_rooms(problem: RecoveryProblem, activity: Activity, room_id: s
     return room_id not in problem.course_rooms(activity)
 
 
+def priority_tier(problem: RecoveryProblem, activity: Activity) -> int:
+    """0 normal, 1 high, 2 critical; always 0 unless priority is configured."""
+    options = problem.objective
+    if options is None or not options.priority_active:
+        return 0
+    return options.tier(activity.id)
+
+
+def cancel_weight(problem: RecoveryProblem, activity: Activity) -> int:
+    """How many times cancelling this class counts in stage C (1 unless priority is configured)."""
+    options = problem.objective
+    if options is None or not options.priority_active:
+        return 1
+    return options.cancel_weights[options.tier(activity.id)]
+
+
+def handling_order(problem: RecoveryProblem) -> list[Activity]:
+    """Movable classes in the order the one-at-a-time methods (greedy, contract-net) take them:
+    higher priority tier first, then original start, then id. Without priority: start, id."""
+    return sorted(
+        (problem.activity(a) for a in problem.movable_activity_ids),
+        key=lambda a: (-priority_tier(problem, a), a.start_min, a.id),
+    )
+
+
+def prior_term_moves(problem: RecoveryProblem, cohort_id: str) -> int:
+    """Earlier moves of a cohort this term, this week's included."""
+    return problem.prior_moves_this_term.get(cohort_id, 0) + problem.prior_moves_this_week.get(
+        cohort_id, 0
+    )
+
+
 def people_cost(problem: RecoveryProblem, activity: Activity, room_id: str, start: int) -> int:
     if not is_changed(activity, room_id, start):
         return 0
@@ -71,6 +103,11 @@ def people_cost(problem: RecoveryProblem, activity: Activity, room_id: str, star
     cost += people * notice_per_person(problem, activity, start)
     if options.same_room_per_person and leaves_course_rooms(problem, activity, room_id):
         cost += people * options.same_room_per_person
+    if options.fairness_per_person:
+        earlier = min(options.fairness_cap, prior_term_moves(problem, activity.cohort_id))
+        cost += people * options.fairness_per_person * earlier
+    if options.priority_active:
+        cost *= options.people_multipliers[options.tier(activity.id)]
     return cost
 
 
@@ -129,7 +166,7 @@ def evaluate(problem: RecoveryProblem, plan: Plan) -> StageValues:
     """Stage values of a plan that passes the validator (one placement per affected class)."""
     placed = {p.activity.id: p for p in plan_placements(problem, plan)}
     affected = [a for a in problem.activities if a.id in problem.movable_activity_ids]
-    cancellations = sum(a.id in plan.cancelled for a in affected)
+    cancellations = sum(cancel_weight(problem, a) for a in affected if a.id in plan.cancelled)
     people = delay = start_shift = tie_break = 0
     changed_by_cohort: dict[str, int] = defaultdict(int)
     for activity in affected:
@@ -177,7 +214,15 @@ def _affected_options(ctx: DecisionVars) -> Iterator[tuple[Activity, Placement]]
 
 
 def _cancellations(ctx: DecisionVars) -> cp_model.LinearExprT:
-    return cp_model.LinearExpr.sum(list(ctx.cancelled.values()))
+    problem = ctx.problem
+    if problem.objective is None or not problem.objective.priority_active:
+        return cp_model.LinearExpr.sum(list(ctx.cancelled.values()))  # the v1.0 expression
+    return _weighted(
+        [
+            (cancel_weight(problem, problem.activity(activity_id)), var)
+            for activity_id, var in ctx.cancelled.items()
+        ]
+    )
 
 
 def _people(ctx: DecisionVars) -> cp_model.LinearExprT:

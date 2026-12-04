@@ -1,9 +1,10 @@
 """The recovery problem a plan is checked against (built by `impact/`; tests build it directly)."""
 
 from functools import cached_property
+from itertools import pairwise
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from smartcampus.domain.base import FrozenModel
 from smartcampus.domain.entities import (
@@ -36,21 +37,85 @@ class NoticeBand(FrozenModel):
     per_person: int = Field(ge=0)
 
 
-class ObjectiveOptions(FrozenModel):
-    """Optional terms added to stage P (spec section 4). All off reproduces v1.0 exactly.
+PRIORITY_TIERS = 3  # 0 normal, 1 high, 2 critical
+MAX_CANCEL_WEIGHT = 100
+MAX_PEOPLE_MULTIPLIER = 5
 
+
+def check_tier_weights(weights: tuple[int, ...], limit: int, what: str) -> tuple[int, ...]:
+    if len(weights) != PRIORITY_TIERS:
+        raise ValueError(f"{what} needs one value per tier ({PRIORITY_TIERS})")
+    if weights[0] != 1:
+        raise ValueError(f"{what} of tier 0 must be 1")
+    if any(b < a for a, b in pairwise(weights)):
+        raise ValueError(f"{what} must not fall from one tier to the next")
+    if weights[-1] > limit:
+        raise ValueError(f"{what} may be at most {limit}")
+    return weights
+
+
+class ObjectiveOptions(FrozenModel):
+    """Optional objective terms (spec section 4). All off reproduces v1.0 exactly.
+
+    Stage P (people moved):
     - `notice_bands`: a short-notice change costs more; the tightest band that holds the notice
       (minutes from plan time to the class's original start) applies.
     - `same_room_per_person`: a changed class that lands in a room no session of its course uses
       costs this much extra per person (a course = one cohort with the same faculty).
+    - `fairness_per_person`: a changed class costs this much extra per person for each earlier
+      move of its cohort this term (`RecoveryProblem.prior_moves_this_term`), up to `fairness_cap`.
+    - `people_multipliers[t]`: the whole stage-P cost of a changed class of tier t is multiplied.
+
+    Stage C (cancellations):
+    - `cancel_weights[t]`: cancelling a class of tier t counts this many times. Weights are
+      bounded, so saving one high-priority class may cost only a bounded number of others.
+
+    `priority_tiers` maps activity ids to tier 1 or 2 (absent = 0). It is resolved from the
+    campus configuration's priority rules (`config/`), never written by hand in `[objective]`.
     """
 
     notice_bands: tuple[NoticeBand, ...] = ()
     same_room_per_person: int = Field(default=0, ge=0)
+    fairness_per_person: int = Field(default=0, ge=0, le=10)
+    fairness_cap: int = Field(default=3, ge=1, le=20)
+    priority_tiers: dict[str, int] = Field(default_factory=dict)
+    cancel_weights: tuple[int, ...] = (1, 1, 1)
+    people_multipliers: tuple[int, ...] = (1, 1, 1)
+
+    @field_validator("priority_tiers")
+    @classmethod
+    def _known_tiers(cls, tiers: dict[str, int]) -> dict[str, int]:
+        if any(not 1 <= t < PRIORITY_TIERS for t in tiers.values()):
+            raise ValueError(f"a tier is 1 to {PRIORITY_TIERS - 1} (0 is left out)")
+        return tiers
+
+    @field_validator("cancel_weights")
+    @classmethod
+    def _cancel_weights(cls, weights: tuple[int, ...]) -> tuple[int, ...]:
+        return check_tier_weights(weights, MAX_CANCEL_WEIGHT, "cancel_weights")
+
+    @field_validator("people_multipliers")
+    @classmethod
+    def _people_multipliers(cls, weights: tuple[int, ...]) -> tuple[int, ...]:
+        return check_tier_weights(weights, MAX_PEOPLE_MULTIPLIER, "people_multipliers")
 
     @property
     def active(self) -> bool:
-        return any(b.per_person for b in self.notice_bands) or self.same_room_per_person > 0
+        return (
+            any(b.per_person for b in self.notice_bands)
+            or self.same_room_per_person > 0
+            or self.fairness_per_person > 0
+            or self.priority_active
+        )
+
+    @property
+    def priority_active(self) -> bool:
+        flat = (1,) * PRIORITY_TIERS
+        weighted = self.cancel_weights != flat or self.people_multipliers != flat
+        return bool(self.priority_tiers) and weighted
+
+    def tier(self, activity_id: str) -> int:
+        return self.priority_tiers.get(activity_id, 0)
 
 
 class RecoveryProblem(FrozenModel):
@@ -66,6 +131,9 @@ class RecoveryProblem(FrozenModel):
     plan_time_min: int = Field(ge=0)
     staff_available: int = Field(default=2, ge=1)
     prior_moves_this_week: dict[str, int] = Field(default_factory=dict)
+    # Moves per cohort earlier this term (before this week), for the fairness term; carried from
+    # week to week by the caller. Empty in v1 scenarios.
+    prior_moves_this_term: dict[str, int] = Field(default_factory=dict)
     provenance: Provenance | None = None  # set by the generator; hand-made scenarios leave it out
     objective: ObjectiveOptions | None = None  # None: the v1.0 objective (no optional terms)
 
@@ -100,6 +168,12 @@ class RecoveryProblem(FrozenModel):
                 raise ValueError(f"hold on unknown {hold.target_kind} {hold.target_id}")
         if any(loan.pool_id not in pool_ids for loan in self.loans):
             raise ValueError("loan of an unknown equipment pool")
+        if any(n < 0 for n in self.prior_moves_this_term.values()):
+            raise ValueError("prior_moves_this_term must not be negative")
+        if self.objective is not None and not set(self.objective.priority_tiers) <= set(
+            activity_ids
+        ):
+            raise ValueError("priority_tiers names an unknown activity")
         return self
 
     @cached_property

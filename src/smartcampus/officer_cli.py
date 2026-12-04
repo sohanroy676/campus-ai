@@ -1,4 +1,5 @@
-"""Officer commands: incident, event, replan, approve, reject, whatif, inbox, config (ADR 0013).
+"""Officer commands: incident, event, replan, approve, reject, whatif, inbox, fairness, config
+(ADR 0013, 0015).
 
 The event log (`--db`) and the inbox log (`--inbox`) live side by side; `incident` starts both
 afresh, the other commands continue them. Every command takes `--config` (a .toml or .json file,
@@ -36,6 +37,7 @@ from smartcampus.generator.scenario import ScenarioError, load_scenario
 from smartcampus.inbox.model import Notice
 from smartcampus.inbox.notifier import deliveries
 from smartcampus.inbox.store import AlreadyDecidedError, InboxStore, UnknownProposalError
+from smartcampus.reporting.fairness import fairness_report, format_fairness
 from smartcampus.rules.validator import PlanInvalidError
 from smartcampus.sim.state import InvalidEventError
 from smartcampus.sim.store import EventStore
@@ -311,6 +313,26 @@ def inbox_(
     typer.echo(f"{len(shown)} delivery(ies); pending proposals: {pending or 'none'}")
 
 
+@officer.command()
+def fairness(
+    scenario: Annotated[Path, typer.Argument(help="The incident's scenario JSON file.")],
+    db: DbOption = DEFAULT_DB,
+) -> None:
+    """Show how this week's changes are spread over cohorts, with their term totals.
+
+    Exit codes: 0 done; 2 bad files or options.
+    """
+    try:
+        problem = load_scenario(scenario)
+        if not db.is_file():
+            raise ValueError(f"{db}: no such event log")
+        with EventStore(db) as store:
+            report = fairness_report(problem, store.state)
+    except (ScenarioError, InvalidEventError, ValueError) as error:
+        raise _fail("fairness", 2, error) from error
+    typer.echo(format_fairness(report))
+
+
 @officer.command(name="config")
 def config_(
     source: Annotated[
@@ -325,4 +347,6 @@ def config_(
     typer.echo(f"name: {cfg.name}")
     typer.echo(f"hash: {config_hash(cfg)}")
     typer.echo(f"optional objective terms: {'on' if cfg.objective.active else 'off'}")
+    flat = cfg.priority.cancel_weights == cfg.priority.people_multipliers == (1, 1, 1)
+    typer.echo(f"priority: {'off' if flat else 'on'}")
     typer.echo(cfg.model_dump_json(indent=2))

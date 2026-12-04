@@ -15,10 +15,17 @@ from typing import Any, Literal
 from pydantic import Field, ValidationError, field_validator
 
 from smartcampus.domain.base import FrozenModel
-from smartcampus.domain.problem import ObjectiveOptions, RecoveryProblem
+from smartcampus.domain.problem import (
+    MAX_CANCEL_WEIGHT,
+    MAX_PEOPLE_MULTIPLIER,
+    PRIORITY_TIERS,
+    ObjectiveOptions,
+    RecoveryProblem,
+    check_tier_weights,
+)
 
 MAX_CONFIG_BYTES = 200_000
-PRESETS = ("v1.0",)
+PRESETS = ("v1.0", "standard")
 
 type TriggerName = Literal[
     "cancellation", "people_moved", "cross_building", "late_change", "safety_hold"
@@ -104,12 +111,114 @@ class NotificationPolicy(FrozenModel):
         return routes
 
 
+def _check_tier(tier: int) -> int:
+    if not 0 <= tier < PRIORITY_TIERS:
+        raise ValueError(f"a priority tier is 0 to {PRIORITY_TIERS - 1}")
+    return tier
+
+
+class PriorityOverride(FrozenModel):
+    """An officer's decision to give one class another tier; who and why are kept with it, and
+    the configuration hash stored with each plan ties the plan to it."""
+
+    activity_id: str = Field(min_length=1)
+    tier: int
+    by: str = Field(min_length=1, max_length=80)
+    reason: str = Field(min_length=1, max_length=400)
+
+    @field_validator("tier")
+    @classmethod
+    def _tier(cls, tier: int) -> int:
+        return _check_tier(tier)
+
+
+class PriorityPolicy(FrozenModel):
+    """Priority presets (ADR 0015): a class's tier is the higher of its kind's and its cohort's
+    year's tier, unless an officer override names it. Tiers weigh cancellations (stage C) and
+    scale the people-moved cost (stage P); with the default flat weights priority is off."""
+
+    by_kind: dict[str, int] = Field(default_factory=dict)
+    by_year: dict[int, int] = Field(default_factory=dict)
+    overrides: tuple[PriorityOverride, ...] = ()
+    cancel_weights: tuple[int, ...] = (1, 1, 1)
+    people_multipliers: tuple[int, ...] = (1, 1, 1)
+
+    @field_validator("by_kind", "by_year")
+    @classmethod
+    def _tiers(cls, tiers: dict[Any, int]) -> dict[Any, int]:
+        for tier in tiers.values():
+            _check_tier(tier)
+        return tiers
+
+    @field_validator("overrides")
+    @classmethod
+    def _one_override_per_class(
+        cls, overrides: tuple[PriorityOverride, ...]
+    ) -> tuple[PriorityOverride, ...]:
+        ids = [o.activity_id for o in overrides]
+        if len(ids) != len(set(ids)):
+            raise ValueError("more than one override for the same class")
+        return overrides
+
+    @field_validator("cancel_weights")
+    @classmethod
+    def _cancel_weights(cls, weights: tuple[int, ...]) -> tuple[int, ...]:
+        return check_tier_weights(weights, MAX_CANCEL_WEIGHT, "cancel_weights")
+
+    @field_validator("people_multipliers")
+    @classmethod
+    def _people_multipliers(cls, weights: tuple[int, ...]) -> tuple[int, ...]:
+        return check_tier_weights(weights, MAX_PEOPLE_MULTIPLIER, "people_multipliers")
+
+    def tiers_for(self, problem: RecoveryProblem) -> dict[str, int]:
+        """Tier per class of `problem`, tier 0 left out."""
+        overrides = {o.activity_id: o.tier for o in self.overrides}
+        out = {}
+        for activity in problem.activities:
+            if activity.id in overrides:
+                tier = overrides[activity.id]
+            else:
+                year = problem.cohort(activity.cohort_id).year
+                tier = max(
+                    self.by_kind.get(activity.kind, 0) if activity.kind is not None else 0,
+                    self.by_year.get(year, 0) if year is not None else 0,
+                )
+            if tier:
+                out[activity.id] = tier
+        return out
+
+
 class CampusConfig(FrozenModel):
     schema_version: Literal[1] = 1
     name: str = Field(min_length=1, max_length=80)
     objective: ObjectiveOptions = ObjectiveOptions()
+    priority: PriorityPolicy = PriorityPolicy()
     approval: ApprovalPolicy = ApprovalPolicy()
     notifications: NotificationPolicy = NotificationPolicy()
+
+    @field_validator("objective")
+    @classmethod
+    def _priority_comes_from_its_own_section(cls, objective: ObjectiveOptions) -> ObjectiveOptions:
+        default = ObjectiveOptions()
+        if (
+            objective.priority_tiers
+            or objective.cancel_weights != default.cancel_weights
+            or objective.people_multipliers != default.people_multipliers
+        ):
+            raise ValueError("set priority tiers and weights in [priority], not in [objective]")
+        return objective
+
+
+# Settings added after the v1.0 preset's hash was pinned: left out of the hash while they hold
+# their defaults, so the v1.0 preset (and any Phase 1 configuration) keeps its hash.
+_ADDED_LATER: dict[tuple[str, ...], Any] = {
+    ("objective", "fairness_per_person"): 0,
+    ("objective", "fairness_cap"): 3,
+    ("objective", "priority_tiers"): {},
+    ("objective", "cancel_weights"): [1, 1, 1],
+    ("objective", "people_multipliers"): [1, 1, 1],
+    ("priority",): PriorityPolicy().model_dump(mode="json"),
+}
 
 
 class ConfigError(Exception):
@@ -119,6 +228,13 @@ class ConfigError(Exception):
 def config_hash(config: CampusConfig) -> str:
     """SHA-256 of the configuration's canonical JSON: same settings, same hash, any file format."""
     data = config.model_dump(mode="json")
+    for path, default in _ADDED_LATER.items():
+        *parents, key = path
+        holder = data
+        for part in parents:
+            holder = holder[part]
+        if holder.get(key) == default:
+            del holder[key]
     text = json.dumps(_canonical(data), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -181,8 +297,17 @@ def _parse(raw: Any, where: str) -> CampusConfig:
 
 
 def apply_config(problem: RecoveryProblem, config: CampusConfig) -> RecoveryProblem:
-    """`problem` with the configuration's objective options; all off leaves it exactly v1.0."""
-    options = config.objective if config.objective.active else None
+    """`problem` with the configuration's objective options and the priority tiers resolved for
+    its classes; all off leaves it exactly v1.0."""
+    policy = config.priority
+    resolved = config.objective.model_copy(
+        update={
+            "priority_tiers": policy.tiers_for(problem),
+            "cancel_weights": policy.cancel_weights,
+            "people_multipliers": policy.people_multipliers,
+        }
+    )
+    options = resolved if resolved.active else None
     if options == problem.objective:
         return problem
     return RecoveryProblem.model_validate({**dict(problem), "objective": options})

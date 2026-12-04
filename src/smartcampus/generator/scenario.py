@@ -22,7 +22,7 @@ _DRAFT_FIELDS: dict[str, Any] = {"window": {"start": 0, "end": 1}, "movable_acti
 _SET_FIELDS = frozenset({"allowed_room_types", "movable_activity_ids"})
 
 # Fields added after generator version 1; left out when empty so v1 files stay byte for byte.
-_LEFT_OUT_WHEN_EMPTY = ("loans",)
+_LEFT_OUT_WHEN_EMPTY = ("loans", "prior_moves_this_term")
 
 
 class ScenarioError(Exception):

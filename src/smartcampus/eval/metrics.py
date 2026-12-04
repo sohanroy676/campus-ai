@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from smartcampus.domain.plan import Plan
-from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.domain.problem import PRIORITY_TIERS, RecoveryProblem
 from smartcampus.solver.objective import StageValues, evaluate
 
 METRICS = ("cancellations", "people_moved", "delay", "cost", "start_shift", "tie_break")
@@ -44,6 +44,9 @@ class RunRecord:
     # Empty in older records and, for the fingerprint, when there is no plan.
     cpu: str = ""
     plan_hash: str = ""
+    # Cancelled classes per priority tier (0, 1, 2), raw counts; empty unless the scenario's
+    # objective has priority on (generator v2), where stage C is a weighted count.
+    cancelled_by_tier: list[int] = field(default_factory=list)
 
     @property
     def solved(self) -> bool:
@@ -83,6 +86,17 @@ def plan_fingerprint(plan: Plan) -> str:
     }
     text = json.dumps(content, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def cancelled_by_tier(problem: RecoveryProblem, plan: Plan) -> list[int]:
+    """Cancelled movable classes per priority tier; empty when priority is off."""
+    options = problem.objective
+    if options is None or not options.priority_active:
+        return []
+    counts = [0] * PRIORITY_TIERS
+    for activity_id in plan.cancelled & problem.movable_activity_ids:
+        counts[options.tier(activity_id)] += 1
+    return counts
 
 
 def cancel_everything_values(problem: RecoveryProblem) -> StageValues:

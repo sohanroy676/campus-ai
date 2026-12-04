@@ -35,10 +35,12 @@ Each rule is one module in `src/smartcampus/rules/` with a validator `check` and
 Solve the stages in order. After each stage, add the constraint "stage value `<=` its optimum" and move to the next stage. All coefficients are integers.
 
 1. **C, cancellations**: `sum of cancelled[a]`. Unweighted count, not weighted by cohort size.
+   - Priority (Phase 2, ADR 0015, off in the v1.0 preset): with priority on, C is `sum of cancel_weights[tier(a]) x cancelled[a]`, where a class's tier (0 normal, 1 high, 2 critical) comes from the campus configuration (`[priority]`: by kind of class, by year of study, officer overrides). Weights start at 1, never fall from one tier to the next and are at most 100, so saving one high-priority class may cost only a bounded number of others. Reports also give raw cancellations per tier.
 2. **P, people moved**: for each activity whose room or start changed, add `(cohort.size + number of faculty) x lateness_factor`.
    - `lateness_factor = 2` if the change happens less than 30 minutes before the start, otherwise 1.
    - Add 50 for each cohort moved a second (or later) time in the same week.
    - Optional terms (Phase 1, ADR 0013), both off in the v1.0 preset and set in the campus configuration (`[objective]`): **notice-period cost** adds `people x per_person` of the tightest notice band whose `within_min` is more than the notice (minutes from plan time to the class's original start); **same-room preference** adds `people x same_room_per_person` when a changed class lands in a room that no session of its course uses (a course is one cohort with the same faculty, its rooms are the rooms in the timetable being planned). Both are per-placement costs in `solver/objective.py`, shared by the solver and `evaluate`.
+   - Optional terms (Phase 2, ADR 0015), off in the v1.0 preset: **term fairness** adds `people x fairness_per_person x min(fairness_cap, earlier moves of the cohort this term)`, where earlier moves are `prior_moves_this_term + prior_moves_this_week`; with priority on, the class's whole stage-P cost is multiplied by `people_multipliers[tier]` (1 to 5). The repeat-move surcharge of 50 is not multiplied.
 3. **D, delay**: total minutes (not slots) that activities start later than originally planned.
 4. **K, cost**: equipment staff-minutes, plus 20 per cross-building move. An energy term is added here later, only if the stretch goal passes.
 5. **S, start shift**: total minutes between each placed activity's new start and its original start, earlier or later. An unchanged activity adds 0.

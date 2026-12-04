@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from strategies import tiny_problems
 
 from smartcampus.domain.plan import Assignment, Plan
-from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.domain.problem import ObjectiveOptions, RecoveryProblem
 from smartcampus.rules._shared import valid_starts
 from smartcampus.rules.validator import validate
 from smartcampus.solver.objective import StageValues, evaluate
@@ -69,3 +69,26 @@ def test_solving_is_repeatable(data: st.DataObject) -> None:
     problem = data.draw(tiny_problems())
     assume(best_by_brute_force(problem) is not None)
     assert solve(problem, QUICK).plan == solve(problem, QUICK).plan
+
+
+@settings(max_examples=40)
+@given(st.data())
+def test_the_solver_finds_the_best_plan_with_priority_and_fairness_on(
+    data: st.DataObject,
+) -> None:
+    problem = data.draw(tiny_problems())
+    ids = sorted(a.id for a in problem.activities)
+    tiers = data.draw(st.dictionaries(st.sampled_from(ids), st.integers(1, 2)))
+    options = ObjectiveOptions(
+        priority_tiers=tiers,
+        cancel_weights=data.draw(st.sampled_from([(1, 2, 2), (1, 3, 10)])),
+        people_multipliers=data.draw(st.sampled_from([(1, 1, 1), (1, 2, 3)])),
+        fairness_per_person=data.draw(st.integers(0, 2)),
+    )
+    history = {c.id: data.draw(st.integers(0, 3)) for c in problem.cohorts}
+    problem = RecoveryProblem.model_validate(
+        {**dict(problem), "objective": options, "prior_moves_this_term": history}
+    )
+    expected = best_by_brute_force(problem)
+    assume(expected is not None)
+    assert solve(problem, QUICK).values == expected
