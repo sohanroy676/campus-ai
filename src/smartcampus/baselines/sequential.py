@@ -8,7 +8,10 @@ another. No rule logic lives here: the passes only fix or forbid decision variab
 2. Equipment: classes cancelled by pass 1 are retried at their original start with equipment
    moves allowed; the rest stay as they are. Stages C, K, T.
 3. Timing: classes still cancelled are retried with a free start and equipment moves; the rest stay
-   as they are. Stages C, D, S, T.
+   as they are. Stages C, D, S, T. Make-up slots and online (ADR 0016) are timing fallbacks, so
+   only this pass may use make-up slots (passes 1 and 2 keep the original start).
+4. Online (only when some movable class may go online): classes still cancelled may go online;
+   the rest stay as they are. Stages C, T.
 
 The total time is the tier's: each pass gets the tier's seconds for its stages, scaled so that
 the three passes together use the tier's total.
@@ -19,6 +22,7 @@ from dataclasses import dataclass, replace
 
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.rules._shared import online_eligible
 from smartcampus.rules.variables import DecisionVars
 from smartcampus.solver.objective import evaluate
 from smartcampus.solver.solve import SolveResult, SolverSettings, StageReport, solve
@@ -33,6 +37,7 @@ class _Pass:
     moves_allowed: bool
     start_free: bool
     only_cancelled: bool  # open only the classes the previous pass cancelled
+    online_only: bool = False  # the open classes may only go online
 
 
 PASSES = (
@@ -40,14 +45,26 @@ PASSES = (
     _Pass("equipment", (C, K, T), moves_allowed=True, start_free=False, only_cancelled=True),
     _Pass("timing", (C, D, S, T), moves_allowed=True, start_free=True, only_cancelled=True),
 )
+# Added only when some movable class may go online (ADR 0016): the last rung before cancelling.
+ONLINE_PASS = _Pass(
+    "online", (C, T), moves_allowed=False, start_free=True, only_cancelled=True, online_only=True
+)
 
 
-def pass_settings(tier: SolverSettings) -> tuple[SolverSettings, ...]:
+def passes_for(problem: RecoveryProblem) -> tuple[_Pass, ...]:
+    if any(online_eligible(problem, problem.activity(a)) for a in problem.movable_activity_ids):
+        return (*PASSES, ONLINE_PASS)
+    return PASSES
+
+
+def pass_settings(
+    tier: SolverSettings, passes: tuple[_Pass, ...] = PASSES
+) -> tuple[SolverSettings, ...]:
     """One settings per pass: its own stages only, seconds scaled to share the tier's total."""
     total = sum(tier.stage_seconds)
-    scale = total / sum(tier.stage_seconds[i] for p in PASSES for i in p.stages)
+    scale = total / sum(tier.stage_seconds[i] for p in passes for i in p.stages)
     out = []
-    for p in PASSES:
+    for p in passes:
         seconds = [tier.stage_seconds[i] * scale if i in p.stages else 0.0 for i in range(6)]
         skipped = frozenset(range(6)) - frozenset(p.stages)
         out.append(
@@ -73,7 +90,8 @@ def sequential(
     """A valid plan, or the solver's `InfeasibleInputError` / `NoSolutionError`."""
     previous: Plan | None = None
     reports: list[StageReport] = []
-    for spec, settings in zip(PASSES, pass_settings(tier), strict=True):
+    passes = passes_for(problem)
+    for spec, settings in zip(passes, pass_settings(tier, passes), strict=True):
         free = (
             previous.cancelled & problem.movable_activity_ids
             if previous is not None and spec.only_cancelled
@@ -101,10 +119,13 @@ def _restriction(
         moves = {(m.activity_id, m.pool_id): m for m in previous.moves} if previous else {}
         for activity_id in ctx.cancelled:  # exactly the movable classes
             keys = [key for key in ctx.units if key[0] == activity_id]
+            online = ctx.online.get(activity_id)
             if activity_id in free:
+                if online is not None and not spec.online_only:
+                    model.add(online == 0)  # online is the last rung: its own pass only
                 for option in ctx.options[activity_id]:
                     keeps_start = spec.start_free or option.start == option.activity.start_min
-                    if option.var is not None and not keeps_start:
+                    if option.var is not None and (spec.online_only or not keeps_start):
                         model.add(option.var == 0)
                 if not spec.moves_allowed:
                     for key in keys:
@@ -122,7 +143,10 @@ def _restriction(
                         option.start,
                     )
                     model.add(option.var == int(same))
-            model.add(ctx.cancelled[activity_id] == int(assignment is None))
+            held_online = previous is not None and activity_id in previous.online
+            if online is not None:
+                model.add(online == int(held_online))
+            model.add(ctx.cancelled[activity_id] == int(assignment is None and not held_online))
             for key in keys:
                 move = moves.get(key)
                 model.add(ctx.moved[key] == int(move is not None))

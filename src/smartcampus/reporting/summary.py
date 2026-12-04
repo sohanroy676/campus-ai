@@ -37,6 +37,8 @@ def format_summary(result: RunResult, scenario: Path, db: Path) -> str:
         before = f"{activity.room_id} {format_minute(activity.start_min)}"
         if activity.id in plan.cancelled:
             lines.append(f"  {activity.id}: CANCELLED (was {before})")
+        elif activity.id in plan.online:
+            lines.append(f"  {activity.id}: ONLINE at {format_minute(activity.start_min)}")
         else:
             a = placed[activity.id]  # a valid plan assigns or cancels every affected class
             if (a.room_id, a.start_min) == (activity.room_id, activity.start_min):
@@ -77,6 +79,9 @@ def format_cascade(rounds: list[Round], scenario: Path, followups: Path | None, 
             before = f"{activity.room_id} {format_minute(activity.start_min)}"
             if activity.id in plan.cancelled:
                 lines.append(f"  {activity.id}: CANCELLED (was {before})")
+                continue
+            if activity.id in plan.online:
+                lines.append(f"  {activity.id}: ONLINE at {format_minute(activity.start_min)}")
                 continue
             a = placed[activity.id]
             if (a.room_id, a.start_min) == (activity.room_id, activity.start_min):

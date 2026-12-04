@@ -15,6 +15,7 @@ from smartcampus.rules._shared import (
     WEEK_END_MIN,
     Placement,
     fixed_placements,
+    online_eligible,
     valid_starts,
 )
 from smartcampus.rules.base import RuleId
@@ -32,6 +33,8 @@ class DecisionVars:
     moved: dict[tuple[str, str], cp_model.IntVar]
     move_start: dict[tuple[str, str], cp_model.IntVar]
     rule_lit: dict[RuleId, cp_model.IntVar]
+    # Per class that may be held online (fallback ladder step 3): "held online at its start".
+    online: dict[str, cp_model.IntVar] = field(default_factory=dict)
     _groups: dict[Hashable, cp_model.IntVar | None] = field(default_factory=dict, repr=False)
     _building_starts: dict[str, dict[tuple[int, str], cp_model.IntVar | None]] = field(
         default_factory=dict, repr=False
@@ -204,6 +207,7 @@ def build_variables(problem: RecoveryProblem) -> DecisionVars:
     units: dict[tuple[str, str], cp_model.IntVar] = {}
     moved: dict[tuple[str, str], cp_model.IntVar] = {}
     move_start: dict[tuple[str, str], cp_model.IntVar] = {}
+    online: dict[str, cp_model.IntVar] = {}
     for activity in problem.activities:
         if activity.id not in problem.movable_activity_ids:
             continue
@@ -215,6 +219,8 @@ def build_variables(problem: RecoveryProblem) -> DecisionVars:
             for start in valid_starts(problem, activity)
         ]
         cancelled[activity.id] = model.new_bool_var(f"cancelled_{activity.id}")
+        if online_eligible(problem, activity):
+            online[activity.id] = model.new_bool_var(f"online_{activity.id}")
         for pool in problem.campus.pools:
             key = (activity.id, pool.id)
             suffix = f"{activity.id}_{pool.id}"
@@ -224,4 +230,6 @@ def build_variables(problem: RecoveryProblem) -> DecisionVars:
             model.add(units[key] >= 1).only_enforce_if(moved[key])
             model.add(units[key] == 0).only_enforce_if(moved[key].negated())
     rule_lit = {rule: model.new_bool_var(f"rule_{rule}") for rule in RuleId}
-    return DecisionVars(problem, model, options, cancelled, units, moved, move_start, rule_lit)
+    return DecisionVars(
+        problem, model, options, cancelled, units, moved, move_start, rule_lit, online
+    )

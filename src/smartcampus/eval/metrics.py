@@ -47,6 +47,9 @@ class RunRecord:
     # Cancelled classes per priority tier (0, 1, 2), raw counts; empty unless the scenario's
     # objective has priority on (generator v2), where stage C is a weighted count.
     cancelled_by_tier: list[int] = field(default_factory=list)
+    # Fallback ladder use (ADR 0016): classes moved to a make-up slot and classes held online.
+    makeup_classes: int = 0
+    online_classes: int = 0
 
     @property
     def solved(self) -> bool:
@@ -77,13 +80,15 @@ def plan_fingerprint(plan: Plan) -> str:
     The log version and the status are left out: they say when and how the plan was applied, not
     what it does, so the same decisions give the same fingerprint on any run.
     """
-    content = {
+    content: dict[str, object] = {
         "assignments": sorted([a.activity_id, a.room_id, a.start_min] for a in plan.assignments),
         "cancelled": sorted(plan.cancelled),
         "moves": sorted(
             [m.pool_id, m.activity_id, m.units, m.start_min, m.end_min] for m in plan.moves
         ),
     }
+    if plan.online:  # left out when empty, so plans without online classes keep their v1 hash
+        content["online"] = sorted(plan.online)
     text = json.dumps(content, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -97,6 +102,15 @@ def cancelled_by_tier(problem: RecoveryProblem, plan: Plan) -> list[int]:
     for activity_id in plan.cancelled & problem.movable_activity_ids:
         counts[options.tier(activity_id)] += 1
     return counts
+
+
+def makeup_classes(problem: RecoveryProblem, plan: Plan) -> int:
+    """Placed movable classes that start after the window (a make-up slot)."""
+    return sum(
+        a.start_min >= problem.window.end
+        for a in plan.assignments
+        if a.activity_id in problem.movable_activity_ids
+    )
 
 
 def cancel_everything_values(problem: RecoveryProblem) -> StageValues:

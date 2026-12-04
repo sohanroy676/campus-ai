@@ -31,6 +31,10 @@ def fix_plan(ctx: DecisionVars, plan: Plan) -> bool:
         ctx.model.add(option.var == (key in chosen))
     for activity_id, var in ctx.cancelled.items():
         ctx.model.add(var == (activity_id in plan.cancelled))
+    if not plan.online <= set(ctx.online):
+        return False  # online for a class that may not go online: no variable expresses it
+    for activity_id, var in ctx.online.items():
+        ctx.model.add(var == (activity_id in plan.online))
     seen: set[tuple[str, str]] = set()
     for m in plan.moves:
         key = (m.activity_id, m.pool_id)

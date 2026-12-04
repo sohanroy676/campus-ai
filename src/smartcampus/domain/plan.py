@@ -46,5 +46,7 @@ class Plan(FrozenModel):
     based_on_version: int = Field(ge=0)
     assignments: tuple[Assignment, ...] = ()
     cancelled: frozenset[str] = frozenset()
+    # Classes held online at their original time, with no room (fallback ladder step 3, ADR 0016)
+    online: frozenset[str] = frozenset()
     moves: tuple[EquipmentMove, ...] = ()
     status: PlanStatus = PlanStatus.PROPOSED

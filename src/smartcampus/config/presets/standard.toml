@@ -23,6 +23,15 @@ people_multipliers = [1, 2, 3]
 # overrides = [{ activity_id = "cs401-lab-tue", tier = 2, by = "officer", reason = "lab exam" }]
 overrides = []
 
+[fallback]
+# When no room fits inside the affected days: a make-up slot on the next teaching day(s) for these
+# kinds, then online for these kinds (never labs or practicals; off here), then cancel.
+makeup_kinds = ["lecture", "tutorial"]
+makeup_days = 1
+makeup_per_person = 2
+online_kinds = []
+online_per_person = 4
+
 [approval]
 enabled = ["cancellation", "people_moved", "cross_building", "late_change", "safety_hold"]
 max_people_moved = 100

@@ -142,7 +142,7 @@ def solve(
 def _all_variables(ctx: DecisionVars) -> list[cp_model.IntVar]:
     variables = [o.var for o in ctx.all_options() if o.var is not None]
     variables += [*ctx.cancelled.values(), *ctx.units.values(), *ctx.moved.values()]
-    return variables + list(ctx.move_start.values())
+    return variables + list(ctx.move_start.values()) + list(ctx.online.values())
 
 
 def _hint_cancel_everything(ctx: DecisionVars) -> None:
@@ -163,6 +163,8 @@ def _hint_plan(ctx: DecisionVars, plan: Plan) -> None:
                 values[o.var.index] = 1
     for activity_id in plan.cancelled & set(ctx.cancelled):
         values[ctx.cancelled[activity_id].index] = 1
+    for activity_id in plan.online & set(ctx.online):
+        values[ctx.online[activity_id].index] = 1
     for key, move in moves.items():
         if key in ctx.moved:
             values[ctx.moved[key].index] = 1
@@ -223,6 +225,11 @@ def _extract_plan(ctx: DecisionVars, solver: cp_model.CpSolver, version: int) ->
                     end_min=start + move_minutes(pool, units),
                 )
             )
+    online = frozenset(a for a, var in ctx.online.items() if solver.boolean_value(var))
     return Plan(
-        based_on_version=version, assignments=assignments, cancelled=cancelled, moves=tuple(moves)
+        based_on_version=version,
+        assignments=assignments,
+        cancelled=cancelled,
+        moves=tuple(moves),
+        online=online,
     )

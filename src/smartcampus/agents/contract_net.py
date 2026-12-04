@@ -26,10 +26,11 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from smartcampus.agents.resource import Bid, RoomAgent
+from smartcampus.agents.resource import Bid, RoomAgent, online_bid
 from smartcampus.domain.entities import Activity
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.rules._shared import online_eligible
 from smartcampus.rules.validator import validate
 from smartcampus.solver.explain import explain_infeasibility
 from smartcampus.solver.objective import evaluate, handling_order
@@ -59,9 +60,10 @@ class _Manager:
     def plan(self, awards: Awards) -> Plan:
         return Plan(
             based_on_version=self.version,
-            assignments=tuple(b.assignment for b in awards.values()),
+            assignments=tuple(b.assignment for b in awards.values() if not b.online),
             cancelled=frozenset(a.id for a in self.order) - awards.keys(),
             moves=tuple(m for b in awards.values() for m in b.moves),
+            online=frozenset(b.activity_id for b in awards.values() if b.online),
         )
 
     def best_bid(self, activity: Activity, awards: Awards) -> Bid | None:
@@ -81,6 +83,10 @@ class _Manager:
             if rejected < BLOCKER_SAMPLE:
                 rejected += 1
                 self.blockers.update({a for v in violations for a in v.activity_ids})
+        if online_eligible(self.problem, activity):  # fallback ladder step 3, after every room
+            bid = online_bid(self.problem, activity)
+            if not validate(self.problem, self.plan({**awards, activity.id: bid})):
+                return bid
         return None
 
     def auction(self) -> None:

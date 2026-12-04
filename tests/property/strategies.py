@@ -21,7 +21,12 @@ from smartcampus.domain.entities import (
     Walk,
 )
 from smartcampus.domain.plan import Plan
-from smartcampus.domain.problem import NoticeBand, ObjectiveOptions, RecoveryProblem
+from smartcampus.domain.problem import (
+    FallbackOptions,
+    NoticeBand,
+    ObjectiveOptions,
+    RecoveryProblem,
+)
 from smartcampus.domain.time import Interval
 from smartcampus.rules._shared import move_minutes, valid_starts
 
@@ -400,3 +405,41 @@ def phase1_problems(draw: st.DrawFn, *, all_movable: bool = False) -> RecoveryPr
     cohort_ids = [c.id for c in base.cohorts]
     history = draw(st.dictionaries(st.sampled_from(cohort_ids), st.integers(0, 4)))
     return evolve(base, loans=draw(loans(base)), objective=options, prior_moves_this_term=history)
+
+
+KINDS = ("lecture", "tutorial", "lab")
+
+
+@st.composite
+def fallback_problems(draw: st.DrawFn) -> RecoveryProblem:
+    """`problems()` with kinds of class and the fallback ladder on (make-up day, online)."""
+    base = draw(problems())
+    activities = tuple(
+        a.model_copy(update={"kind": draw(st.sampled_from(KINDS))}) for a in base.activities
+    )
+    fallback = FallbackOptions(
+        makeup_kinds=draw(st.frozensets(st.sampled_from(KINDS))),
+        makeup_days=draw(st.integers(1, 2)),
+        makeup_per_person=draw(st.integers(0, 3)),
+        online_kinds=draw(st.frozensets(st.sampled_from(KINDS[:2]))),
+        online_per_person=draw(st.integers(0, 5)),
+    )
+    return evolve(base, activities=activities, fallback=fallback)
+
+
+@st.composite
+def plans_with_online(
+    draw: st.DrawFn, problem: RecoveryProblem, *, modes: tuple[str, ...] = SOUND_MODES
+) -> Plan:
+    """`plans()` where some movable classes (eligible or not) are held online instead, and now
+    and then online as well as assigned or cancelled (R1 must refuse that)."""
+    plan = draw(plans(problem, modes=modes))
+    online = draw(st.frozensets(st.sampled_from(sorted(problem.movable_activity_ids))))
+    if draw(st.booleans()):
+        plan = Plan(
+            based_on_version=0,
+            assignments=tuple(a for a in plan.assignments if a.activity_id not in online),
+            cancelled=plan.cancelled - online,
+            moves=tuple(m for m in plan.moves if m.activity_id not in online),
+        )
+    return plan.model_copy(update={"online": online})

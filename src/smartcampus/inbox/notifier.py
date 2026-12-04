@@ -140,6 +140,19 @@ def for_applied(
                 _people(problem, activity_id),
             )
         )
+    for activity_id in sorted(plan.online & problem.movable_activity_ids):
+        activity = problem.activity(activity_id)
+        out.append(
+            _notice(
+                policy,
+                "class_changed",
+                at_min,
+                f"{activity_id} at {format_minute(activity.start_min)} is held online",
+                "No room was free for it; the time is unchanged.",
+                {**refs, "activity": activity_id},
+                _people(problem, activity_id),
+            )
+        )
     return _kept(out)
 
 
