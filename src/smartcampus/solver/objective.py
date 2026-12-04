@@ -43,11 +43,35 @@ def lateness_factor(problem: RecoveryProblem, activity: Activity) -> int:
     return 2 if activity.start_min - problem.plan_time_min < LATE_CHANGE_MIN else 1
 
 
+def notice_per_person(problem: RecoveryProblem, activity: Activity, start: int) -> int:
+    """Extra stage-P cost per person for a change at this notice (0 unless configured).
+
+    The notice runs from plan time to the earlier of the original and the new start: a class
+    moved earlier must be announced before its new start.
+    """
+    options = problem.objective
+    if options is None:
+        return 0
+    notice = min(activity.start_min, start) - problem.plan_time_min
+    return max((b.per_person for b in options.notice_bands if notice < b.within_min), default=0)
+
+
+def leaves_course_rooms(problem: RecoveryProblem, activity: Activity, room_id: str) -> bool:
+    return room_id not in problem.course_rooms(activity)
+
+
 def people_cost(problem: RecoveryProblem, activity: Activity, room_id: str, start: int) -> int:
     if not is_changed(activity, room_id, start):
         return 0
     people = problem.cohort(activity.cohort_id).size + len(activity.faculty_ids)
-    return people * lateness_factor(problem, activity)
+    cost = people * lateness_factor(problem, activity)
+    options = problem.objective
+    if options is None:
+        return cost
+    cost += people * notice_per_person(problem, activity, start)
+    if options.same_room_per_person and leaves_course_rooms(problem, activity, room_id):
+        cost += people * options.same_room_per_person
+    return cost
 
 
 def repeat_moves(problem: RecoveryProblem, cohort_id: str, changed: int) -> int:

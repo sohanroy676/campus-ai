@@ -78,3 +78,12 @@ def inside_teaching_day(interval: Interval) -> bool:
         and day_start(day) <= interval.start
         and interval.end <= end_of_teaching_day(day)
     )
+
+
+DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def format_minute(minute: int) -> str:
+    """Minutes from Monday 00:00 as e.g. `Tue 10:00`."""
+    day, in_day = divmod(minute, MINUTES_PER_DAY)
+    return f"{DAY_NAMES[day % 7]} {in_day // 60:02d}:{in_day % 60:02d}"

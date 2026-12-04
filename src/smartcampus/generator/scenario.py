@@ -21,6 +21,9 @@ _DRAFT_FIELDS: dict[str, Any] = {"window": {"start": 0, "end": 1}, "movable_acti
 # Set-valued fields are written sorted, so the same problem always gives the same file.
 _SET_FIELDS = frozenset({"allowed_room_types", "movable_activity_ids"})
 
+# Fields added after generator version 1; left out when empty so v1 files stay byte for byte.
+_LEFT_OUT_WHEN_EMPTY = ("loans",)
+
 
 class ScenarioError(Exception):
     """The scenario file cannot be read or does not describe a valid problem."""
@@ -59,6 +62,9 @@ def load_scenario(path: Path) -> RecoveryProblem:
 def dump_scenario(problem: RecoveryProblem) -> str:
     """Canonical JSON text: two-space indent, sorted set fields, LF, trailing newline."""
     data = _sort_sets(problem.model_dump(mode="json", exclude_none=True))
+    for key in _LEFT_OUT_WHEN_EMPTY:
+        if not data.get(key):
+            data.pop(key, None)
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 

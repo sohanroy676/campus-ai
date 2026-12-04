@@ -20,7 +20,7 @@ from builders import (
 )
 from cp_helpers import allows
 
-from smartcampus.domain.entities import SafetyHold
+from smartcampus.domain.entities import EquipmentLoan, SafetyHold
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.domain.time import Interval
@@ -79,6 +79,16 @@ def unplaced_move() -> Scenario:
     return problem, make_plan(cancelled=("guest",), moves=(move("gpu", "guest", 2, at(1, 9), 25),))
 
 
+def on_loan(units: int, start: int, end: int, home_need: int = 2) -> Scenario:
+    """`units` of A1's 4 gpus are still out on loan from an earlier plan during [start, end).
+
+    A fixed class in A1 uses `home_need` gpus Tue 13:00-14:00; `guest` (A2, Tue 10:00) borrows 2.
+    """
+    problem, plan = borrow_scenario(2, home_need, at(1, 13))
+    loan = EquipmentLoan(pool_id="gpu", units=units, interval=Interval(start=start, end=end))
+    return evolve(problem, loans=(loan,)), plan
+
+
 CASES: list[tuple[RuleId, Callable[[], Scenario], bool]] = [
     # R5: concurrent moves are capped by staff; intervals are half-open
     (RuleId.R5, lambda: three_movers(3, (at(1, 9),) * 3), True),
@@ -104,6 +114,14 @@ CASES: list[tuple[RuleId, Callable[[], Scenario], bool]] = [
     (RuleId.R4, lambda: borrow_scenario(3, 4, at(1, 11)), False),
     (RuleId.R4, lambda: borrow_scenario(4, 4, at(1, 13)), True),
     (RuleId.R4, lambda: unplaced_move(), False),
+    # R4: units still on loan from an earlier plan count as lent out
+    (RuleId.R4, lambda: on_loan(2, at(1, 8), at(1, 12)), True),  # 2 + 2 of 4
+    (RuleId.R4, lambda: on_loan(3, at(1, 8), at(1, 12)), False),  # 3 + 2 of 4
+    (RuleId.R4, lambda: on_loan(3, at(1, 8), at(1, 9)), True),  # back as the move starts
+    (RuleId.R4, lambda: on_loan(3, at(1, 13), at(1, 14)), False),  # 3 + 2 at home
+    (RuleId.R4, lambda: on_loan(2, at(1, 13), at(1, 14)), True),
+    (RuleId.R4, lambda: on_loan(4, at(1, 8), at(1, 9), home_need=1), True),
+    (RuleId.R4, lambda: on_loan(5, at(1, 15), at(1, 16), home_need=1), False),  # over the stock
     # R8: a held pool cannot be borrowed from during the hold
     (RuleId.R8, lambda: gpu_hold(at(1, 9, 30), at(1, 9, 45)), False),
     (RuleId.R8, lambda: gpu_hold(at(1, 8), at(1, 9)), True),  # ends as the move starts

@@ -6,7 +6,15 @@ from typing import Self
 from pydantic import Field, model_validator
 
 from smartcampus.domain.base import FrozenModel
-from smartcampus.domain.entities import Activity, Campus, Cohort, Faculty, Fault, SafetyHold
+from smartcampus.domain.entities import (
+    Activity,
+    Campus,
+    Cohort,
+    EquipmentLoan,
+    Faculty,
+    Fault,
+    SafetyHold,
+)
 from smartcampus.domain.time import Interval
 
 
@@ -20,6 +28,31 @@ class Provenance(FrozenModel):
     severity: str
 
 
+class NoticeBand(FrozenModel):
+    """A change announced less than `within_min` minutes before the class costs `per_person`
+    extra per person in stage P."""
+
+    within_min: int = Field(gt=0)
+    per_person: int = Field(ge=0)
+
+
+class ObjectiveOptions(FrozenModel):
+    """Optional terms added to stage P (spec section 4). All off reproduces v1.0 exactly.
+
+    - `notice_bands`: a short-notice change costs more; the tightest band that holds the notice
+      (minutes from plan time to the class's original start) applies.
+    - `same_room_per_person`: a changed class that lands in a room no session of its course uses
+      costs this much extra per person (a course = one cohort with the same faculty).
+    """
+
+    notice_bands: tuple[NoticeBand, ...] = ()
+    same_room_per_person: int = Field(default=0, ge=0)
+
+    @property
+    def active(self) -> bool:
+        return any(b.per_person for b in self.notice_bands) or self.same_room_per_person > 0
+
+
 class RecoveryProblem(FrozenModel):
     campus: Campus
     cohorts: tuple[Cohort, ...]
@@ -27,12 +60,14 @@ class RecoveryProblem(FrozenModel):
     activities: tuple[Activity, ...]
     faults: tuple[Fault, ...] = ()
     holds: tuple[SafetyHold, ...] = ()
+    loans: tuple[EquipmentLoan, ...] = ()  # units still out on loan from earlier plans
     movable_activity_ids: frozenset[str]
     window: Interval
     plan_time_min: int = Field(ge=0)
     staff_available: int = Field(default=2, ge=1)
     prior_moves_this_week: dict[str, int] = Field(default_factory=dict)
     provenance: Provenance | None = None  # set by the generator; hand-made scenarios leave it out
+    objective: ObjectiveOptions | None = None  # None: the v1.0 objective (no optional terms)
 
     @model_validator(mode="after")
     def _check_references(self) -> Self:
@@ -63,6 +98,8 @@ class RecoveryProblem(FrozenModel):
             known = room_ids if hold.target_kind == "room" else pool_ids
             if hold.target_id not in known:
                 raise ValueError(f"hold on unknown {hold.target_kind} {hold.target_id}")
+        if any(loan.pool_id not in pool_ids for loan in self.loans):
+            raise ValueError("loan of an unknown equipment pool")
         return self
 
     @cached_property
@@ -78,3 +115,19 @@ class RecoveryProblem(FrozenModel):
 
     def cohort(self, cohort_id: str) -> Cohort:
         return self._cohorts_by_id[cohort_id]
+
+    @cached_property
+    def _course_rooms(self) -> dict[tuple[str, tuple[str, ...]], frozenset[str]]:
+        rooms: dict[tuple[str, tuple[str, ...]], set[str]] = {}
+        for a in self.activities:
+            rooms.setdefault(course_key(a), set()).add(a.room_id)
+        return {key: frozenset(found) for key, found in rooms.items()}
+
+    def course_rooms(self, activity: Activity) -> frozenset[str]:
+        """The rooms the sessions of `activity`'s course were planned in."""
+        return self._course_rooms[course_key(activity)]
+
+
+def course_key(activity: Activity) -> tuple[str, tuple[str, ...]]:
+    """Sessions of one course: the same cohort taught by the same faculty."""
+    return (activity.cohort_id, tuple(sorted(activity.faculty_ids)))

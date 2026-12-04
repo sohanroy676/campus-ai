@@ -36,11 +36,11 @@ from smartcampus.domain.events import (
 )
 from smartcampus.domain.plan import Assignment, Plan
 from smartcampus.domain.problem import RecoveryProblem
-from smartcampus.domain.time import DAYS, Interval, day_of
+from smartcampus.domain.time import DAY_NAMES, DAYS, Interval, day_of, format_minute
 from smartcampus.generator.scenario import load_scenario
 from smartcampus.generator.synth import generate_scenario
 from smartcampus.impact.derive import assess
-from smartcampus.reporting.summary import DAY_NAMES, STAGE_LABELS, format_minute
+from smartcampus.reporting.summary import STAGE_LABELS
 from smartcampus.rules.registry import ALL_RULES
 from smartcampus.rules.validator import validate
 from smartcampus.sim.state import InvalidEventError

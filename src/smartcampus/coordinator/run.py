@@ -8,6 +8,7 @@ from smartcampus.agents.contract_net import run_contract_net
 from smartcampus.baselines.greedy import greedy
 from smartcampus.baselines.resolve import resolve_from_scratch, resolve_settings
 from smartcampus.baselines.sequential import sequential
+from smartcampus.config.model import CampusConfig, apply_config, config_hash
 from smartcampus.domain.events import FaultOccurred, PlanApplied, SafetyHoldPlaced
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
@@ -113,18 +114,31 @@ def run_scenario(
     method: Method,
     store: EventStore,
     settings: SolverSettings | None = None,
+    config: CampusConfig | None = None,
 ) -> RunResult:
     """Plan against the state in `store`, then append the plan as the next event.
+
+    With a `config`, its objective options apply and its hash is stored with the plan; without
+    one the run is exactly the v1.0 run.
 
     Raises `InfeasibleInputError` or `NoSolutionError` when there is no plan, and
     `PlanInvalidError` if the plan breaks a hard rule (a bug, not bad input).
     """
     base = RecoveryProblem.model_validate({**dict(problem), "faults": (), "holds": ()})
+    if config is not None:
+        base = apply_config(base, config)
     seed_disruptions(store, problem)
     current = store.state.problem(base)
     planned = plan_with_method(current, method, store.version, settings)
     plan = planned.plan
-    store.append(PlanApplied(version=store.version, at_min=current.plan_time_min, plan=plan))
+    store.append(
+        PlanApplied(
+            version=store.version,
+            at_min=current.plan_time_min,
+            plan=plan,
+            config_hash=None if config is None else config_hash(config),
+        )
+    )
     [applied] = store.state.applied_plans
     return RunResult(
         method=method,

@@ -1,10 +1,13 @@
 from dataclasses import astuple
+from typing import Any
 
 import pytest
 from builders import asg, at, evolve, make_activity, make_plan, make_problem, move
 
+from smartcampus.domain.entities import Fault
 from smartcampus.domain.plan import Plan
-from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.domain.problem import NoticeBand, ObjectiveOptions, RecoveryProblem
+from smartcampus.domain.time import Interval
 from smartcampus.solver.objective import StageValues, evaluate, room_rank
 
 TUE_10 = at(1, 10)
@@ -144,3 +147,68 @@ def test_stage_values_compare_lexicographically() -> None:
     assert min([StageValues(2, 0, 0, 0, 0, 0), StageValues(1, 9, 9, 9, 9, 9)]) == StageValues(
         1, 9, 9, 9, 9, 9
     )
+
+
+# Phase 1 optional terms (off by default): notice-period cost and same-room preference.
+
+
+def with_options(**options: Any) -> RecoveryProblem:
+    return evolve(make_problem(), objective=ObjectiveOptions(**options))
+
+
+def test_options_all_off_score_like_v1() -> None:
+    plan = placed("A2", at(1, 12))
+    assert values(with_options(), plan) == values(make_problem(), plan)
+
+
+@pytest.mark.parametrize(
+    ("within", "expected_people"),
+    [
+        (120, 26),  # notice is exactly 120 minutes (08:00 -> 10:00): not less than 120
+        (121, 26 + 26 * 3),
+    ],
+)
+def test_notice_band_applies_when_the_notice_is_shorter(within: int, expected_people: int) -> None:
+    problem = with_options(notice_bands=(NoticeBand(within_min=within, per_person=3),))
+    assert evaluate(problem, placed("A2", at(1, 12))).people_moved == expected_people
+
+
+def test_the_tightest_band_wins_and_unchanged_classes_cost_nothing() -> None:
+    bands = (NoticeBand(within_min=24 * 60, per_person=1), NoticeBand(within_min=180, per_person=4))
+    problem = with_options(notice_bands=bands)
+    assert evaluate(problem, placed("A2", at(1, 12))).people_moved == 26 + 26 * 4
+    assert evaluate(problem, placed("A1")).people_moved == 0
+
+
+def test_same_room_preference_charges_only_a_room_outside_the_course() -> None:
+    sibling = make_activity(id="act2", room_id="B1", start_min=at(2, 10))  # same cohort and faculty
+    other = make_activity(id="act3", cohort_id="c2", room_id="A2", start_min=at(3, 10))
+    problem = evolve(
+        make_problem(activities=(make_activity(), sibling, other)),
+        objective=ObjectiveOptions(same_room_per_person=2),
+    )
+    assert problem.course_rooms(problem.activity("act1")) == {"A1", "B1"}
+    assert evaluate(problem, placed("B1")).people_moved == 26  # the course's other room
+    assert evaluate(problem, placed("A2")).people_moved == 26 + 26 * 2  # A2 is another course's
+    assert evaluate(problem, placed("A1", at(1, 12))).people_moved == 26  # same room, new time
+
+
+def test_the_solver_prefers_the_course_room_when_the_preference_is_on() -> None:
+    from smartcampus.solver.solve import SolverSettings, solve
+
+    sibling = make_activity(id="act2", room_id="B1", start_min=at(2, 10))
+    fault = Fault(id="f", room_id="A1", kind="ac", interval=Interval(start=at(1, 8), end=at(1, 18)))
+    base = evolve(make_problem(activities=(make_activity(), sibling)), faults=(fault,))
+    fast = SolverSettings(stage_seconds=(5, 5, 5, 5, 5, 5))
+    off = solve(base, fast).plan
+    on = solve(evolve(base, objective=ObjectiveOptions(same_room_per_person=1)), fast).plan
+    room = {a.activity_id: a.room_id for a in off.assignments}["act1"]
+    assert room == "A2"  # v1.0: same building is cheaper on the tie-break
+    assert {a.activity_id: a.room_id for a in on.assignments}["act1"] == "B1"
+
+
+def test_a_class_moved_earlier_is_charged_by_the_notice_to_its_new_start() -> None:
+    problem = with_options(notice_bands=(NoticeBand(within_min=60, per_person=5),))
+    # original start Tue 10:00 (120 min notice), new start Tue 08:30 (30 min notice)
+    assert evaluate(problem, placed("A2", at(1, 8, 30))).people_moved == 26 + 26 * 5
+    assert evaluate(problem, placed("A2", at(1, 12))).people_moved == 26
