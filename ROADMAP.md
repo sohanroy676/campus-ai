@@ -26,6 +26,7 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 
 ## Officer and facilities interviews (about March to April 2027)
 - Review of 5 plans; re-rank Phases 3 to 6 from the findings. The pilot is gated on this.
+- Kit ready (2026-12-04): `docs/interviews/` (session plans, the 5-plan review pack, feedback template). Needs people to run it.
 
 ## Phase 3: configurable calendar and real data (6 to 9 weeks)
 - Teaching days, hours and slot length from config (v1.0 stays Monday to Friday, 30 minutes); ITC 2019 loader with synthetic equipment; Southampton room mix; CSV and iCal import with data-quality checks.

@@ -153,5 +153,5 @@
 ## Next
 
 - Phase 2 gate (v2 run). Phase 1 leftovers are all built.
-- Officer and facilities interviews (ROADMAP "Now").
+- Officer and facilities interviews: kit in `docs/interviews/` (README session plans, `plan-review-pack.md` from `scripts/make_review_pack.py`, `feedback-template.md`). Phases 3 to 6 wait for their re-ranking.
 - ITC 2019 loader when the data files exist.
