@@ -118,6 +118,41 @@ class ObjectiveOptions(FrozenModel):
         return self.priority_tiers.get(activity_id, 0)
 
 
+NEVER_ONLINE_KINDS = frozenset({"lab", "practical"})
+
+
+class FallbackOptions(FrozenModel):
+    """Steps 2 and 3 of the fallback ladder (ADR 0016). Off (None on the problem) is v1.0.
+
+    The ladder is: re-plan in person inside the window (v1.0), else a make-up slot, else online,
+    else cancel. Steps 2 and 3 are not cancellations, so stage C prefers them to cancelling; their
+    stage-P surcharges put them after an in-person re-plan.
+
+    - `makeup_kinds`: kinds of class that may move to a make-up slot, which is any free slot on the
+      `makeup_days` teaching days after the window (Monday to Friday; Saturday waits for the
+      configurable calendar). Costs `makeup_per_person` extra per person in stage P.
+    - `online_kinds`: kinds of class that may be held online at their original time, if they need
+      no equipment. Never labs or practicals. Costs `online_per_person` extra per person in P.
+    """
+
+    makeup_kinds: frozenset[str] = frozenset()
+    makeup_days: int = Field(default=1, ge=1, le=4)
+    makeup_per_person: int = Field(default=2, ge=0, le=20)
+    online_kinds: frozenset[str] = frozenset()
+    online_per_person: int = Field(default=4, ge=0, le=20)
+
+    @field_validator("online_kinds")
+    @classmethod
+    def _never_labs_online(cls, kinds: frozenset[str]) -> frozenset[str]:
+        if kinds & NEVER_ONLINE_KINDS:
+            raise ValueError(f"{', '.join(sorted(kinds & NEVER_ONLINE_KINDS))} cannot go online")
+        return kinds
+
+    @property
+    def active(self) -> bool:
+        return bool(self.makeup_kinds or self.online_kinds)
+
+
 class RecoveryProblem(FrozenModel):
     campus: Campus
     cohorts: tuple[Cohort, ...]
@@ -136,6 +171,7 @@ class RecoveryProblem(FrozenModel):
     prior_moves_this_term: dict[str, int] = Field(default_factory=dict)
     provenance: Provenance | None = None  # set by the generator; hand-made scenarios leave it out
     objective: ObjectiveOptions | None = None  # None: the v1.0 objective (no optional terms)
+    fallback: FallbackOptions | None = None  # None: no make-up slots and no online (v1.0)
 
     @model_validator(mode="after")
     def _check_references(self) -> Self:

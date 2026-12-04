@@ -1,10 +1,12 @@
-"""R1 assignment: every affected activity gets exactly one (room, start_slot), or is cancelled."""
+"""R1 assignment: every affected activity gets exactly one (room, start_slot), is held online (if it
+may be), or is cancelled. Starts lie in the window, or in the make-up days for a class that may
+take a make-up slot (ADR 0016)."""
 
 from collections import Counter
 
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
-from smartcampus.rules._shared import valid_starts
+from smartcampus.rules._shared import makeup_eligible, online_eligible, valid_starts
 from smartcampus.rules.base import RuleId, Violation
 from smartcampus.rules.variables import DecisionVars
 
@@ -15,23 +17,33 @@ def check(problem: RecoveryProblem, plan: Plan) -> list[Violation]:
     counts = Counter(asg.activity_id for asg in plan.assignments)
     for activity_id in sorted(movable):
         placed, cancelled = counts[activity_id], activity_id in plan.cancelled
-        if placed + cancelled == 1:
+        online = activity_id in plan.online
+        if placed + cancelled + online == 1:
             continue
-        if placed == 0:
+        if placed + cancelled + online == 0:
             reason = "is neither assigned nor cancelled"
-        elif cancelled:
-            reason = "is both assigned and cancelled"
+        elif cancelled or online:
+            ways = (("assigned", placed), ("cancelled", cancelled), ("online", online))
+            reason = f"is both {' and '.join(w for w, on in ways if on)}"
         else:
             reason = f"is assigned {placed} times"
         out.append(Violation(RuleId.R1, f"activity {activity_id} {reason}", (activity_id,)))
-    for activity_id in sorted((set(counts) | plan.cancelled) - movable):
+    for activity_id in sorted(plan.online & movable):
+        if not online_eligible(problem, problem.activity(activity_id)):
+            out.append(
+                Violation(
+                    RuleId.R1, f"activity {activity_id} may not be held online", (activity_id,)
+                )
+            )
+    for activity_id in sorted((set(counts) | plan.cancelled | plan.online) - movable):
         out.append(
             Violation(
                 RuleId.R1, f"activity {activity_id} is not an affected activity", (activity_id,)
             )
         )
     rooms = {r.id for r in problem.campus.rooms}
-    starts_by_duration: dict[int, frozenset[int]] = {}  # valid starts depend on length only
+    # valid starts depend only on the length and on whether a make-up slot is allowed
+    starts_by_kind: dict[tuple[int, bool], frozenset[int]] = {}
     for asg in plan.assignments:
         if asg.activity_id not in movable:
             continue
@@ -43,9 +55,10 @@ def check(problem: RecoveryProblem, plan: Plan) -> list[Violation]:
             )
             continue
         activity = problem.activity(asg.activity_id)
-        if activity.duration_min not in starts_by_duration:
-            starts_by_duration[activity.duration_min] = frozenset(valid_starts(problem, activity))
-        if asg.start_min not in starts_by_duration[activity.duration_min]:
+        key = (activity.duration_min, makeup_eligible(problem, activity))
+        if key not in starts_by_kind:
+            starts_by_kind[key] = frozenset(valid_starts(problem, activity))
+        if asg.start_min not in starts_by_kind[key]:
             out.append(
                 Violation(
                     RuleId.R1,
@@ -62,4 +75,7 @@ def post(ctx: DecisionVars) -> None:
     lit = ctx.rule_lit[RuleId.R1]
     for activity_id in sorted(ctx.cancelled):
         placed = [o.var for o in ctx.options[activity_id] if o.var is not None]
-        ctx.model.add(sum(placed) + ctx.cancelled[activity_id] == 1).only_enforce_if(lit)
+        online = [ctx.online[activity_id]] if activity_id in ctx.online else []
+        ctx.model.add(sum(placed) + sum(online) + ctx.cancelled[activity_id] == 1).only_enforce_if(
+            lit
+        )

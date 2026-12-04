@@ -19,6 +19,7 @@ from smartcampus.eval.metrics import (
     RunRecord,
     cancel_everything_values,
     cancelled_by_tier,
+    makeup_classes,
     plan_fingerprint,
 )
 from smartcampus.generator.scenario import load_scenario
@@ -114,6 +115,8 @@ def run_one(
         cpu=cpu,
         plan_hash=plan_fingerprint(result.plan),
         cancelled_by_tier=cancelled_by_tier(problem, result.plan),
+        makeup_classes=makeup_classes(problem, result.plan),
+        online_classes=len(result.plan.online & problem.movable_activity_ids),
         generator_version=generator_version,
         **_settings_fields(method, problem, result.settings),
     )

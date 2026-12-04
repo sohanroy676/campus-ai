@@ -15,6 +15,7 @@ from smartcampus.rules._shared import valid_starts
 from smartcampus.solver.objective import (
     delay_minutes,
     move_cost,
+    online_cost,
     people_cost,
     shift_minutes,
     tie_break_cost,
@@ -30,6 +31,7 @@ class Bid:
     start_min: int
     moves: tuple[EquipmentMove, ...]
     cost: Cost
+    online: bool = False  # held online at the original start, no room (ADR 0016)
 
     @property
     def assignment(self) -> Assignment:
@@ -51,6 +53,13 @@ def bid_cost(
         sum(move_cost(problem, problem.campus.pool(m.pool_id), m.units, room.id) for m in moves),
         shift_minutes(activity, start),
         tie_break_cost(problem, activity, room.id, start),
+    )
+
+
+def online_bid(problem: RecoveryProblem, activity: Activity) -> Bid:
+    """The class held online at its original time: no room, no moves, only a stage-P cost."""
+    return Bid(
+        activity.id, "", activity.start_min, (), (online_cost(problem, activity), 0, 0, 0, 0), True
     )
 
 

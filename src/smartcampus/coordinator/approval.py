@@ -27,7 +27,7 @@ def triggers(
     """The enabled triggers `plan` fires, in a fixed order; empty if it can be applied directly."""
     policy = policy or ApprovalPolicy()
     fired: list[Trigger] = []
-    if plan.cancelled:
+    if plan.cancelled or plan.online:  # holding a class online needs the same sign-off
         fired.append(Trigger.CANCELLATION)
     if evaluate(problem, plan).people_moved > policy.max_people_moved:
         fired.append(Trigger.PEOPLE_MOVED)
@@ -41,7 +41,9 @@ def triggers(
         fired.append(Trigger.CROSS_BUILDING)
     # The people must hear of a change before the earlier of the old and the new start.
     first_starts = [min(act.start_min, start) for act, _, start in changed] + [
-        problem.activity(a).start_min for a in plan.cancelled if a in problem.movable_activity_ids
+        problem.activity(a).start_min
+        for a in plan.cancelled | plan.online
+        if a in problem.movable_activity_ids
     ]
     if any(first - problem.plan_time_min < policy.late_change_min for first in first_starts):
         fired.append(Trigger.LATE_CHANGE)

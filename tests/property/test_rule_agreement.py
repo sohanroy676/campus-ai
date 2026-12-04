@@ -9,14 +9,17 @@ from strategies import (
     REPRESENTABLE_MODES,
     borrowing_plans,
     borrowing_problems,
+    fallback_problems,
     loans,
     phase1_problems,
     plans,
+    plans_with_online,
     problems,
 )
 
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.rules._shared import online_eligible
 from smartcampus.rules.base import RuleId
 from smartcampus.rules.registry import ALL_RULES, RULES_BY_ID, HardRule
 from smartcampus.rules.validator import validate
@@ -94,3 +97,26 @@ def test_r4_check_and_encoding_agree_on_stock_with_loans_still_out(data: st.Data
     assert (rule.check(problem, plan) == []) == allows(problem, plan, [rule]), rule.check(
         problem, plan
     )
+
+
+@settings(max_examples=150)
+@given(data=st.data())
+def test_validator_and_full_model_agree_with_make_up_slots_and_online(
+    data: st.DataObject,
+) -> None:
+    problem = data.draw(fallback_problems())
+    plan = data.draw(plans_with_online(problem, modes=REPRESENTABLE_MODES))
+    violations = validate(problem, plan)
+    assert (violations == []) == allows(problem, plan), violations
+
+
+@pytest.mark.parametrize("rule", [RULES_BY_ID[RuleId.R1], RULES_BY_ID[RuleId.R6]], ids=["R1", "R6"])
+@settings(max_examples=80)
+@given(data=st.data())
+def test_r1_and_r6_agree_alone_with_online_classes(rule: HardRule, data: st.DataObject) -> None:
+    problem = data.draw(fallback_problems())
+    plan = data.draw(plans_with_online(problem, modes=REPRESENTABLE_MODES))
+    # online for a class that may not go online is R1's to refuse; no variable can express it
+    eligible = {a for a in plan.online if online_eligible(problem, problem.activity(a))}
+    plan = plan.model_copy(update={"online": frozenset(eligible)})
+    assert (rule.check(problem, plan) == []) == allows(problem, plan, [rule])

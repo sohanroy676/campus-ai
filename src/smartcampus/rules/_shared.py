@@ -18,6 +18,9 @@ from smartcampus.domain.time import (
     MINUTES_PER_DAY,
     SLOTS_PER_WEEK,
     Interval,
+    day_of,
+    day_start,
+    end_of_teaching_day,
     inside_teaching_day,
     minute_to_slot,
     slot_to_minute,
@@ -51,14 +54,47 @@ def intervals_overlap(start1: int, end1: int, start2: int, end2: int) -> bool:
     return start1 < end2 and start2 < end1
 
 
+def makeup_eligible(problem: RecoveryProblem, activity: Activity) -> bool:
+    """May this class move to a make-up slot after the window (fallback ladder step 2)?"""
+    fallback = problem.fallback
+    return fallback is not None and activity.kind in fallback.makeup_kinds
+
+
+def online_eligible(problem: RecoveryProblem, activity: Activity) -> bool:
+    """May this class be held online at its original time (fallback ladder step 3)?"""
+    fallback = problem.fallback
+    return (
+        fallback is not None
+        and activity.kind in fallback.online_kinds
+        and not activity.required_equipment
+    )
+
+
+def makeup_span(problem: RecoveryProblem) -> Interval | None:
+    """The make-up days: whole teaching days after the window's last day, up to Friday."""
+    fallback = problem.fallback
+    if fallback is None:
+        return None
+    first = day_of(problem.window.end - 1) + 1
+    last = min(first + fallback.makeup_days - 1, DAYS - 1)
+    if first > last:
+        return None
+    return Interval(start=day_start(first), end=end_of_teaching_day(last))
+
+
 def valid_starts(problem: RecoveryProblem, activity: Activity) -> list[int]:
-    """Slot-aligned starts at which `activity` fits inside the window and one teaching day."""
-    window = problem.window
+    """Slot-aligned starts at which `activity` fits inside one teaching day and inside the window,
+    or inside the make-up days if it may take a make-up slot."""
+    spans = [problem.window]
+    if makeup_eligible(problem, activity) and (makeup := makeup_span(problem)) is not None:
+        spans.append(makeup)
     starts = []
     for slot in range(SLOTS_PER_WEEK):
         minute = slot_to_minute(slot)
         interval = Interval(start=minute, end=minute + activity.duration_min)
-        if window.start <= minute and interval.end <= window.end and inside_teaching_day(interval):
+        if inside_teaching_day(interval) and any(
+            span.start <= minute and interval.end <= span.end for span in spans
+        ):
             starts.append(minute)
     return starts
 
@@ -95,6 +131,11 @@ def plan_placements(problem: RecoveryProblem, plan: Plan) -> list[Placement]:
         for asg in plan.assignments
         if asg.activity_id in problem.movable_activity_ids and asg.room_id in rooms
     ]
+
+
+def plan_online(problem: RecoveryProblem, plan: Plan) -> list[Activity]:
+    """Movable classes the plan holds online, by id (R1 reports unknown or ineligible ones)."""
+    return [problem.activity(a) for a in sorted(plan.online & problem.movable_activity_ids)]
 
 
 def placements(problem: RecoveryProblem, plan: Plan) -> list[Placement]:

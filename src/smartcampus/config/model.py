@@ -19,6 +19,7 @@ from smartcampus.domain.problem import (
     MAX_CANCEL_WEIGHT,
     MAX_PEOPLE_MULTIPLIER,
     PRIORITY_TIERS,
+    FallbackOptions,
     ObjectiveOptions,
     RecoveryProblem,
     check_tier_weights,
@@ -193,6 +194,7 @@ class CampusConfig(FrozenModel):
     name: str = Field(min_length=1, max_length=80)
     objective: ObjectiveOptions = ObjectiveOptions()
     priority: PriorityPolicy = PriorityPolicy()
+    fallback: FallbackOptions = FallbackOptions()  # ladder steps 2 and 3, off by default
     approval: ApprovalPolicy = ApprovalPolicy()
     notifications: NotificationPolicy = NotificationPolicy()
 
@@ -218,6 +220,7 @@ _ADDED_LATER: dict[tuple[str, ...], Any] = {
     ("objective", "cancel_weights"): [1, 1, 1],
     ("objective", "people_multipliers"): [1, 1, 1],
     ("priority",): PriorityPolicy().model_dump(mode="json"),
+    ("fallback",): FallbackOptions().model_dump(mode="json"),
 }
 
 
@@ -308,6 +311,9 @@ def apply_config(problem: RecoveryProblem, config: CampusConfig) -> RecoveryProb
         }
     )
     options = resolved if resolved.active else None
-    if options == problem.objective:
+    fallback = config.fallback if config.fallback.active else None
+    if options == problem.objective and fallback == problem.fallback:
         return problem
-    return RecoveryProblem.model_validate({**dict(problem), "objective": options})
+    return RecoveryProblem.model_validate(
+        {**dict(problem), "objective": options, "fallback": fallback}
+    )

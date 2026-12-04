@@ -13,13 +13,23 @@ from ortools.sat.python import cp_model
 from smartcampus.domain.entities import Activity, EquipmentPool
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
-from smartcampus.rules._shared import Placement, known_moves, move_minutes, plan_placements
+from smartcampus.rules._shared import (
+    Placement,
+    known_moves,
+    move_minutes,
+    plan_online,
+    plan_placements,
+)
 from smartcampus.rules.variables import DecisionVars
 
 REPEAT_MOVE_PENALTY = 50
 LATE_CHANGE_MIN = 30
 CROSS_BUILDING_MOVE_COST = 20
 BUILDING_CHANGE_PENALTY = 1000
+# The fallback ladder's order also in stage T (ADR 0016), so methods that skip stage P (re-solve,
+# sequential's later passes) still prefer in person in the window, then make-up, then online.
+MAKEUP_TIE_BREAK = 5000
+ONLINE_TIE_BREAK = 10000
 
 
 @dataclass(frozen=True, order=True)
@@ -92,16 +102,44 @@ def prior_term_moves(problem: RecoveryProblem, cohort_id: str) -> int:
     )
 
 
+def is_makeup(problem: RecoveryProblem, start: int) -> bool:
+    """A start after the window is a make-up slot (fallback ladder step 2, ADR 0016)."""
+    return start >= problem.window.end
+
+
 def people_cost(problem: RecoveryProblem, activity: Activity, room_id: str, start: int) -> int:
     if not is_changed(activity, room_id, start):
         return 0
+    fallback = problem.fallback
+    extra = fallback.makeup_per_person if fallback and is_makeup(problem, start) else 0
+    return _change_cost(problem, activity, room_id, start, extra)
+
+
+def online_cost(problem: RecoveryProblem, activity: Activity) -> int:
+    """Stage-P cost of holding a class online at its original time (fallback ladder step 3)."""
+    fallback = problem.fallback
+    extra = fallback.online_per_person if fallback is not None else 0
+    return _change_cost(problem, activity, None, activity.start_min, extra)
+
+
+def _change_cost(
+    problem: RecoveryProblem, activity: Activity, room_id: str | None, start: int, extra: int
+) -> int:
+    """People x (lateness + `extra` per person + the optional terms), times the tier multiplier.
+
+    `room_id` matters only for the same-room term; an online class (None) has no room, so it
+    never leaves its course's rooms."""
     people = problem.cohort(activity.cohort_id).size + len(activity.faculty_ids)
-    cost = people * lateness_factor(problem, activity)
+    cost = people * (lateness_factor(problem, activity) + extra)
     options = problem.objective
     if options is None:
         return cost
     cost += people * notice_per_person(problem, activity, start)
-    if options.same_room_per_person and leaves_course_rooms(problem, activity, room_id):
+    if (
+        options.same_room_per_person
+        and room_id is not None
+        and leaves_course_rooms(problem, activity, room_id)
+    ):
         cost += people * options.same_room_per_person
     if options.fairness_per_person:
         earlier = min(options.fairness_cap, prior_term_moves(problem, activity.cohort_id))
@@ -141,7 +179,8 @@ def tie_break_cost(problem: RecoveryProblem, activity: Activity, room_id: str, s
     if not is_changed(activity, room_id, start):
         return 0
     building = BUILDING_CHANGE_PENALTY if changes_building(problem, activity, room_id) else 0
-    return building + room_rank(problem, room_id)
+    makeup = MAKEUP_TIE_BREAK if is_makeup(problem, start) else 0
+    return building + makeup + room_rank(problem, room_id)
 
 
 def crosses_buildings(problem: RecoveryProblem, pool: EquipmentPool, room_id: str) -> bool:
@@ -177,6 +216,10 @@ def evaluate(problem: RecoveryProblem, plan: Plan) -> StageValues:
         start_shift += shift_minutes(activity, p.start)
         tie_break += tie_break_cost(problem, activity, p.room.id, p.start)
         changed_by_cohort[activity.cohort_id] += is_changed(activity, p.room.id, p.start)
+    for activity in plan_online(problem, plan):
+        people += online_cost(problem, activity)
+        tie_break += ONLINE_TIE_BREAK
+        changed_by_cohort[activity.cohort_id] += 1
     people += REPEAT_MOVE_PENALTY * sum(
         repeat_moves(problem, cohort_id, count) for cohort_id, count in changed_by_cohort.items()
     )
@@ -235,6 +278,10 @@ def _people(ctx: DecisionVars) -> cp_model.LinearExprT:
         people.append((people_cost(problem, activity, room_id, start), option.var))
         if is_changed(activity, room_id, start):
             changed_by_cohort[activity.cohort_id].append(option.var)
+    for activity_id, var in sorted(ctx.online.items()):
+        activity = problem.activity(activity_id)
+        people.append((online_cost(problem, activity), var))
+        changed_by_cohort[activity.cohort_id].append(var)
     for cohort_id, changed in changed_by_cohort.items():
         if problem.prior_moves_this_week.get(cohort_id, 0) >= 1:
             people.extend((REPEAT_MOVE_PENALTY, var) for var in changed)
@@ -296,6 +343,7 @@ def _tie_break(ctx: DecisionVars) -> cp_model.LinearExprT:
             for activity, option in _affected_options(ctx)
             if option.var is not None
         ]
+        + [(ONLINE_TIE_BREAK, var) for _, var in sorted(ctx.online.items())]
     )
 
 

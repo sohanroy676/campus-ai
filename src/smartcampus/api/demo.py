@@ -537,6 +537,7 @@ class DemoSession:
                 for a in proposal.plan.assignments
             },
             "cancelled": sorted(proposal.plan.cancelled),
+            "online": sorted(proposal.plan.online),
         }
 
     def _timetable(self) -> list[dict[str, Any]]:
@@ -561,6 +562,9 @@ class DemoSession:
             for activity_id in plan.cancelled:
                 if activity_id in rows:
                     rows[activity_id]["status"] = "cancelled"
+            for activity_id in plan.online:
+                if activity_id in rows:
+                    rows[activity_id]["status"] = "online"
             for asg in plan.assignments:
                 row = rows.get(asg.activity_id)
                 if row is None or (asg.room_id, asg.start_min) == (row["room"], row["start"]):

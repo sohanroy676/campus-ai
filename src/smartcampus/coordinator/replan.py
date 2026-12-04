@@ -1,6 +1,8 @@
 """The problem to re-plan after a later event: the timetable as the applied plans left it.
 
 Rules (docs/adr/0008-approval-and-replanning-base.md):
+- Classes an applied plan held online keep their room and start in the timetable, count as moved,
+  and are recoverable again if they have not started (ADR 0016).
 - Applied plans are folded into the activities: moved classes sit in their new room and start, and
   classes an approved plan cancelled are gone for good.
 - Plan time is the log's clock. Cohorts moved by earlier plans count as moved already this week,
@@ -51,6 +53,11 @@ def replan_problem(base: RecoveryProblem, state: SimState) -> RecoveryProblem:
                 update={"room_id": asg.room_id, "start_min": asg.start_min}
             )
         touched |= {m.activity_id for m in plan.moves if m.activity_id in activities}
+        for activity_id in sorted(plan.online & activities.keys()):
+            # held online at its original time: its room and start stay, it counts as a move,
+            # and if it has not started it is recoverable again (ADR 0016)
+            moved[activities[activity_id].cohort_id] += 1
+            touched.add(activity_id)
 
     touched &= activities.keys()  # a class a later plan cancelled is gone
     now = state.now_min
