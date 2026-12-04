@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from builders import asg, at, evolve, make_activity, make_plan, make_problem
+from builders import asg, at, evolve, make_activity, make_plan, make_problem, move
 from typer.testing import CliRunner
 
 from smartcampus.cli import app
@@ -11,7 +11,7 @@ from smartcampus.coordinator.followups import FollowupError, load_followups
 from smartcampus.coordinator.loop import recover
 from smartcampus.coordinator.replan import replan_problem
 from smartcampus.coordinator.run import Method
-from smartcampus.domain.entities import Fault, SafetyHold
+from smartcampus.domain.entities import EquipmentLoan, Fault, SafetyHold
 from smartcampus.domain.events import (
     Approval,
     FaultOccurred,
@@ -22,6 +22,7 @@ from smartcampus.domain.events import (
 from smartcampus.domain.plan import PlanStatus
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.domain.time import Interval
+from smartcampus.rules.r4_room_type_and_equipment import check as check_r4
 from smartcampus.rules.validator import assert_valid
 from smartcampus.sim.state import InvalidEventError, StalePlanError
 from smartcampus.sim.store import EventStore
@@ -183,6 +184,61 @@ def test_equipment_of_a_class_that_already_started_is_taken_as_delivered() -> No
     assert "act1" not in rebuilt.movable_activity_ids  # it has started: it stays where it is
 
 
+def test_units_lent_to_a_class_that_already_started_stay_on_loan() -> None:
+    """The gap closed in Phase 1: lent units are away until the class ends plus the return trip."""
+    lab = make_activity(required_equipment={"gpu": 3}, start_min=at(1, 10))
+    later = make_activity(
+        id="act2", cohort_id="c2", faculty_ids=("f2",), start_min=at(1, 11), duration_slots=1
+    )
+    base = evolve(make_problem(activities=(lab, later)), faults=())
+    plan = make_plan(
+        asg("act1", "A2", at(1, 10)), moves=(move("gpu", "act1", 3, at(1, 9), 30),)
+    ).model_copy(update={"based_on_version": 1})
+    with EventStore() as store:
+        store.append(FaultOccurred(version=0, at_min=at(1, 8), fault=FAULT))
+        store.append(PlanApplied(version=1, at_min=at(1, 8), plan=plan))
+        store.append(
+            RepairOverrun(version=2, at_min=at(1, 10, 30), fault_id="f1", new_end_min=at(1, 14))
+        )
+        rebuilt = replan_problem(base, store.state)
+    # class ends 11:00, return trip 3 x 5 + 15 = 30 minutes
+    assert rebuilt.loans == (
+        EquipmentLoan(
+            pool_id="gpu", units=3, interval=Interval(start=at(1, 10, 30), end=at(1, 11, 30))
+        ),
+    )
+    needs_two = evolve(rebuilt.activity("act2"), required_equipment={"gpu": 2})
+    problem = evolve(
+        rebuilt,
+        activities=tuple(needs_two if a.id == "act2" else a for a in rebuilt.activities),
+    )
+    early = make_plan(
+        asg("act2", "B1", at(1, 11)), moves=(move("gpu", "act2", 2, at(1, 10, 30), 25),)
+    )
+    assert any("lent out" in v.message for v in check_r4(problem, early))
+    late = make_plan(
+        asg("act2", "B1", at(1, 12)), moves=(move("gpu", "act2", 2, at(1, 11, 30), 25),)
+    )
+    assert not [v for v in check_r4(problem, late) if "lent out" in v.message]
+
+
+def test_a_loan_ended_before_plan_time_is_left_out() -> None:
+    lab = make_activity(required_equipment={"gpu": 1}, start_min=at(1, 8), duration_slots=1)
+    base = evolve(make_problem(activities=(lab,)), faults=())
+    plan = make_plan(
+        asg("act1", "A2", at(1, 8)), moves=(move("gpu", "act1", 1, at(1, 7), 20),)
+    ).model_copy(update={"based_on_version": 1})
+    fault = Fault(id="f1", room_id="A1", kind="ac", interval=Interval(start=at(1, 7), end=at(1, 9)))
+    with EventStore() as store:
+        store.append(FaultOccurred(version=0, at_min=at(1, 7), fault=fault))
+        store.append(PlanApplied(version=1, at_min=at(1, 7), plan=plan))
+        store.append(
+            RepairOverrun(version=2, at_min=at(1, 10), fault_id="f1", new_end_min=at(1, 12))
+        )
+        rebuilt = replan_problem(base, store.state)
+    assert rebuilt.loans == ()  # class ended 08:30, units back 08:50
+
+
 def test_the_window_grows_to_hold_a_moved_class_that_has_not_started() -> None:
     base = evolve(make_problem(), faults=())
     plan = make_plan(asg("act1", "A2", at(2, 9))).model_copy(update={"based_on_version": 1})
@@ -308,3 +364,18 @@ def test_a_generated_scenario_survives_a_repair_overrun(seed: int) -> None:
     ):  # `recover` re-checks every plan; this pins that the check ran on the rebuilt problem
         assert_valid(rnd.problem, rnd.planned.plan)
     assert rounds[1].problem.faults[0].interval.end == fault.interval.end + 240
+
+
+def test_a_class_moved_then_cancelled_by_a_later_plan_is_simply_gone() -> None:
+    base = evolve(make_problem(), faults=())
+    moved = make_plan(asg("act1", "A2", at(1, 12))).model_copy(update={"based_on_version": 1})
+    cancelled = make_plan(cancelled=("act1",)).model_copy(update={"based_on_version": 3})
+    with EventStore() as store:
+        store.append(FaultOccurred(version=0, at_min=at(1, 8), fault=FAULT))
+        store.append(PlanApplied(version=1, at_min=at(1, 8), plan=moved))
+        store.append(
+            RepairOverrun(version=2, at_min=at(1, 9), fault_id="f1", new_end_min=at(1, 13))
+        )
+        store.append(PlanApplied(version=3, at_min=at(1, 9), plan=cancelled))
+        rebuilt = replan_problem(base, store.state)
+    assert rebuilt.activities == ()

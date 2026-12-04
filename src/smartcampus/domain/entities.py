@@ -156,3 +156,15 @@ class SafetyHold(FrozenModel):
     target_kind: Literal["room", "equipment"]
     target_id: str
     interval: Interval
+
+
+class EquipmentLoan(FrozenModel):
+    """Units of a pool still away from their home room during `interval`.
+
+    A re-plan creates one for each move an applied plan made for a class that has already started:
+    the class keeps its equipment, and the units come back only after the class and the return trip.
+    """
+
+    pool_id: str
+    units: int = Field(gt=0)
+    interval: Interval

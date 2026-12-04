@@ -155,3 +155,23 @@ def test_explicit_window_and_movable_ids_are_kept_as_written(tmp_path: Path) -> 
     path = tmp_path / "s.json"
     save_scenario(problem, path)
     assert load_scenario(path) == problem
+
+
+def test_loans_and_objective_options_round_trip_and_are_left_out_when_unset(
+    tmp_path: Path,
+) -> None:
+    from smartcampus.domain.entities import EquipmentLoan
+    from smartcampus.domain.problem import NoticeBand, ObjectiveOptions
+
+    plain = scenario.dump_scenario(make_problem())
+    assert '"loans"' not in plain and '"objective"' not in plain
+    rich = evolve(
+        make_problem(),
+        loans=(
+            EquipmentLoan(pool_id="gpu", units=2, interval=Interval(start=at(1, 9), end=at(1, 11))),
+        ),
+        objective=ObjectiveOptions(notice_bands=(NoticeBand(within_min=60, per_person=1),)),
+    )
+    path = tmp_path / "rich.json"
+    save_scenario(rich, path)
+    assert load_scenario(path) == rich

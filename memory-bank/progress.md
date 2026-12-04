@@ -129,12 +129,20 @@
   - CPU-variation test: 0 of 20 smoke instances differ; 2 of 3 slow large instances differ (joint P up to 33%), so the rule failed; wall-clock limits kept, variation reported (`docs/results/cpu-variation-2026-12-04.md`)
   - Result: plan on 2,025 of 2,025; joint vs sequential 288 / 112 / 5 (win / tie / loss); C Holm p 9.8e-34, P Holm p 1.9e-4 but joint's P is worse on small. `docs/results/v1.0-evaluation-2026-12-04.md`, `docs/results/v1.0/`
 
+- Phase 1: configuration, inbox and officer workflow (branch `claude/project-thread-3ricmg`) - 2026-12-04
+  - `config/` (TOML/JSON, `schema_version = 1`, v1.0 preset with every option off, hash pinned in `tests/unit/test_config.py`); `PlanApplied.config_hash`, `Approval.by`; `run --config`
+  - Objective options on `RecoveryProblem.objective` (None = v1.0): notice bands (notice to the earlier of old and new start) and same-room preference (course = cohort + faculty), both in stage P
+  - Equipment-loan gap closed: `EquipmentLoan` in `problem.loans`, built by `replan_problem` for classes that already started; R4 check and post count it (agreement tests, hand-made and property)
+  - `inbox/` (append-only SQLite: notices, proposals, decisions; notifier with routing, severity, digests, escalation), `coordinator/review.py`, CLI `incident`, `event`, `replan`, `approve`, `reject`, `whatif`, `inbox`, `config` (`officer_cli.py`)
+  - Late-change trigger now also fires for a class moved earlier to start within 30 minutes (it used only the original start)
+  - `tests/golden/test_v1_preset.py`: all 5 methods x 6 small frozen instances match the v1.0 `plan_hash`; ADR 0013, spec sections 4 and 6, `docs/phase1.md`
+
 ## In progress
 
-- Nothing running. Phase 0 of the final plan is finished; Phase 1 is next.
+- Nothing running. Phases 0 and 1 of the final plan are finished; Phase 2 is next.
 
 ## Next
 
-- Final plan Phase 1 (demo and configuration core: config file with a v1.0 preset, notifications in their own log, approve/reject/what-if), then Phase 2 (priority, fairness, fallback ladder), each under a new generator version and its own Actions run.
+- Final plan Phase 2 (priority, fairness, fallback ladder) under a new generator version and its own Actions run. Phase 1 leftovers: inbox in the dashboard, lock a class, 2 to 3 plan alternatives, cost card, weekly fairness report.
 - Officer and facilities interviews (ROADMAP "Now").
 - ITC 2019 loader when the data files exist.

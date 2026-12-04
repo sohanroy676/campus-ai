@@ -12,7 +12,9 @@ smart-campus/
     rules/         # shared hard-rule library + plan validator (single source of truth)
     solver/        # CP-SAT model builder, lexicographic stages, conflict explanation
     baselines/     # greedy.py, sequential.py, rescratch.py
-    coordinator/   # recovery loop, approval triggers, stale-plan check
+    coordinator/   # recovery loop, approval triggers, stale-plan check, review.py (officer workflow)
+    config/        # campus configuration (TOML/JSON), presets/v1.0.toml
+    inbox/         # inbox log: notices, proposals, decisions (apart from the event log)
     eval/          # metrics.py, harness.py, stats.py (Wilcoxon, performance profiles)
     reporting/     # JSON report, text templates, optional llm.py
     api/           # FastAPI app (v0.5+)

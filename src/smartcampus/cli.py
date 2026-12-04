@@ -1,10 +1,12 @@
-"""Typer entry point: generate, run, cascade, compare, demo, eval, merge."""
+"""Typer entry point: generate, run, cascade, compare, demo, eval, merge, and the officer
+commands (incident, event, replan, approve, reject, whatif, inbox, config) from `officer_cli`."""
 
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from smartcampus.config.model import ConfigError, load_config
 from smartcampus.coordinator.followups import FollowupError, load_followups
 from smartcampus.coordinator.loop import recover
 from smartcampus.coordinator.run import Method, run_scenario
@@ -13,6 +15,7 @@ from smartcampus.eval.merge import MERGE_FILE, MergeError, merge, merge_summary
 from smartcampus.eval.report import format_report
 from smartcampus.generator.scenario import ScenarioError, load_scenario, save_scenario
 from smartcampus.generator.synth import GeneratorError, generate_scenario
+from smartcampus.officer_cli import officer
 from smartcampus.reporting.summary import format_cascade, format_summary, write_report
 from smartcampus.rules.validator import PlanInvalidError
 from smartcampus.sim.state import InvalidEventError
@@ -20,6 +23,7 @@ from smartcampus.sim.store import EventStore
 from smartcampus.solver.solve import InfeasibleInputError, NoSolutionError
 
 app = typer.Typer(help="Campus disruption recovery: generate, run, compare and evaluate scenarios.")
+app.add_typer(officer)
 
 
 @app.command()
@@ -53,6 +57,10 @@ def run(
         Path,
         typer.Option(help="Event log (SQLite). An earlier event log at this path is replaced."),
     ] = Path("var/campus.db"),
+    config: Annotated[
+        str | None,
+        typer.Option(help="Campus configuration file or preset; default: none (exactly v1.0)."),
+    ] = None,
 ) -> None:
     """Run one scenario with one recovery method.
 
@@ -60,10 +68,11 @@ def run(
     (the plan broke a hard rule).
     """
     try:
+        cfg = None if config is None else load_config(config)
         problem = load_scenario(scenario)
         with EventStore.create_fresh(db) as store:
-            result = run_scenario(problem, method, store)
-    except (ScenarioError, InvalidEventError, ValueError) as error:
+            result = run_scenario(problem, method, store, config=cfg)
+    except (ScenarioError, ConfigError, InvalidEventError, ValueError) as error:
         typer.echo(f"smartcampus run: {error}", err=True)
         raise typer.Exit(code=2) from error
     except (InfeasibleInputError, NoSolutionError) as error:

@@ -6,9 +6,8 @@ from typing import Any
 
 from smartcampus.coordinator.loop import Round
 from smartcampus.coordinator.run import RunResult
-from smartcampus.domain.time import MINUTES_PER_DAY
+from smartcampus.domain.time import format_minute
 
-DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 STAGE_LABELS = (
     ("cancellations", "cancellations"),
     ("people_moved", "people moved"),
@@ -17,12 +16,6 @@ STAGE_LABELS = (
     ("start_shift", "start shift (min)"),
     ("tie_break", "tie-break"),
 )
-
-
-def format_minute(minute: int) -> str:
-    """Minutes from Monday 00:00 as e.g. `Tue 10:00`."""
-    day, in_day = divmod(minute, MINUTES_PER_DAY)
-    return f"{DAY_NAMES[day % 7]} {in_day // 60:02d}:{in_day % 60:02d}"
 
 
 def format_summary(result: RunResult, scenario: Path, db: Path) -> str:

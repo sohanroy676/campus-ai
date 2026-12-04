@@ -3,7 +3,7 @@
 <!-- Update this at the end of every session. This is the first thing to read when resuming. -->
 
 ## Current focus
-v1.0 evaluation is DONE (2026-12-04): 2,025 records merged from 15 Actions shards, results in `docs/results/v1.0/` and `docs/results/v1.0-evaluation-2026-12-04.md`. Code is frozen at main 31b6c6a (marker branch `bench/v1.0-freeze`; no tag, tag pushes are blocked in the cloud session). Never edit `scenarios/frozen/`. Evaluation runs start only from `bench/*` branches by changing `.github/eval/current.json` (ADR 0012). Next: the final plan's Phase 1 (configuration core, notifications, approve/reject, what-if), new features only under a new generator version and a v1.0 preset golden test.
+v1.0 evaluation is DONE (2026-12-04): 2,025 records merged from 15 Actions shards, results in `docs/results/v1.0/` and `docs/results/v1.0-evaluation-2026-12-04.md`. Code is frozen at main 31b6c6a (marker branch `bench/v1.0-freeze`; no tag, tag pushes are blocked in the cloud session). Never edit `scenarios/frozen/`. Evaluation runs start only from `bench/*` branches by changing `.github/eval/current.json` (ADR 0012). Phase 1 (configuration, inbox log, approve/reject/replan/what-if, notice and same-room terms off by default, equipment-loan fix) is built (ADR 0013, `docs/phase1.md`); the v1.0 preset golden test (`tests/golden/test_v1_preset.py`) must keep passing. Next: Phase 2 (priority, fairness, fallback ladder) under a new generator version.
 
 ## Recent decisions
 - The scaffold is merged and pushed (`origin/main` at b56e88c). `feature/project-scaffold` still exists; do not delete it.
@@ -34,7 +34,8 @@ v1.0 evaluation is DONE (2026-12-04): 2,025 records merged from 15 Actions shard
 - Decisions for `impact/`: window = plan time (or first affected day start) to the end of the last affected day; affected = overlap a fault or hold; movable = affected plus not-yet-started classes in the window within 10 minutes' walk; faults and holds are clipped to plan time. Approval triggers (spec section 6) are not built: `run` applies the plan directly.
 
 ## Recovery loop (feature/recovery-loop)
-- Built: approval triggers, re-plan base, `recover`, CLI `cascade`; ADR 0008. Approval lives on `PlanApplied.approval`. `run` and eval unchanged. Round 1 of `recover` uses the scenario's own window and movable set; later rounds derive them. Known gap: equipment lent to a class that already started is taken as delivered, not as still on loan.
+- Built: approval triggers, re-plan base, `recover`, CLI `cascade`; ADR 0008. Approval lives on `PlanApplied.approval`. `run` and eval unchanged. Round 1 of `recover` uses the scenario's own window and movable set; later rounds derive them. The equipment-loan gap is closed (Phase 1): units lent to a class that already started stay on loan (`problem.loans`, counted by R4).
+- Officer workflow (Phase 1, ADR 0013): proposals, notices and decisions live in `var/inbox.db`, never in the event log (a sim event would stale pending plans). Config sets weights, thresholds and routing only; v1.0 preset = defaults, hash 179b0b11... pinned. Optional objective terms ride on `RecoveryProblem.objective` (None = v1.0) and are left out of scenario JSON when unset, as are empty `loans`.
 
 ## Contract-net (feature/recovery-loop)
 - Built and in spec section 9. Time limit = the tier's total solver seconds, wall clock; on medium and large the initial auction (as slow as greedy, 90 s or more) may use most of it, so those results can be limit-bound: check on the ~20-instance subset before the full run. Agents hold no rule logic: a room agent bids for rooms of the wrong type too and the validator refuses them (same cost as greedy).

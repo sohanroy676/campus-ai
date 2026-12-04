@@ -12,6 +12,7 @@ from smartcampus.domain.entities import (
     Building,
     Campus,
     Cohort,
+    EquipmentLoan,
     EquipmentPool,
     Faculty,
     Fault,
@@ -20,7 +21,7 @@ from smartcampus.domain.entities import (
     Walk,
 )
 from smartcampus.domain.plan import Plan
-from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.domain.problem import NoticeBand, ObjectiveOptions, RecoveryProblem
 from smartcampus.domain.time import Interval
 from smartcampus.rules._shared import move_minutes, valid_starts
 
@@ -340,3 +341,45 @@ def tiny_problems(draw: st.DrawFn) -> RecoveryProblem:
         holds=tuple(h for h in base.holds if h.target_kind == "room"),
         window=Interval(start=DAY_OPEN, end=at(TUE, 10)),
     )
+
+
+@st.composite
+def loans(draw: st.DrawFn, problem: RecoveryProblem) -> tuple[EquipmentLoan, ...]:
+    """Zero to two loans of the problem's pools, each inside Tuesday's window."""
+    pools = [p.id for p in problem.campus.pools]
+    if not pools:
+        return ()
+    out = []
+    for _ in range(draw(st.integers(0, 2))):
+        first = draw(st.integers(0, 11))
+        last = draw(st.integers(first + 1, 12))
+        out.append(
+            EquipmentLoan(
+                pool_id=draw(st.sampled_from(pools)),
+                units=draw(st.integers(1, 3)),
+                interval=Interval(start=slot_minute(first), end=slot_minute(last) + 5),
+            )
+        )
+    return tuple(out)
+
+
+@st.composite
+def objective_options(draw: st.DrawFn) -> ObjectiveOptions:
+    bands = draw(
+        st.lists(
+            st.builds(
+                NoticeBand,
+                within_min=st.sampled_from([30, 60, 120, 24 * 60]),
+                per_person=st.integers(0, 3),
+            ),
+            max_size=2,
+        )
+    )
+    return ObjectiveOptions(notice_bands=tuple(bands), same_room_per_person=draw(st.integers(0, 3)))
+
+
+@st.composite
+def phase1_problems(draw: st.DrawFn, *, all_movable: bool = False) -> RecoveryProblem:
+    """`problems()` with Phase 1 additions: loans still out and the optional stage-P terms."""
+    base = draw(problems(all_movable=all_movable))
+    return evolve(base, loans=draw(loans(base)), objective=draw(objective_options()))

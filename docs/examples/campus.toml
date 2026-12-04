@@ -1,0 +1,30 @@
+# Example campus configuration with both Phase 1 objective terms on (the v1.0 preset has them off).
+schema_version = 1
+name = "example-campus"
+
+[objective]
+# A change announced less than a day ahead costs 1 extra per person; less than 2 hours, 3 extra.
+notice_bands = [
+  { within_min = 1440, per_person = 1 },
+  { within_min = 120, per_person = 3 },
+]
+# A changed class that leaves the rooms its course uses costs 1 extra per person.
+same_room_per_person = 1
+
+[approval]
+enabled = ["cancellation", "people_moved", "cross_building", "late_change", "safety_hold"]
+max_people_moved = 100
+late_change_min = 30
+
+[notifications]
+digest_min = 60
+escalate_after_min = 30
+
+[notifications.routes]
+disruption = { roles = ["officer", "facilities"], severity = "warning" }
+plan_pending = { roles = ["officer"], severity = "warning" }
+plan_applied = { roles = ["officer", "facilities"], severity = "info" }
+plan_rejected = { roles = ["officer"], severity = "info" }
+plan_stale = { roles = ["officer"], severity = "info" }
+class_changed = { roles = ["people"], severity = "info" }
+escalation = { roles = ["department_head", "officer"], severity = "critical" }

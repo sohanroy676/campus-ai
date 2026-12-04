@@ -1,0 +1,29 @@
+# The v1.0 preset: every Phase 1 option off. Plans made with it equal the v1.0 evaluation's plans
+# (tests/golden/test_v1_preset.py). Copy this file to start a campus configuration.
+schema_version = 1
+name = "v1.0"
+
+[objective]
+# Extra stage-P cost per person for a change announced less than `within_min` minutes ahead.
+# Example (off here): notice_bands = [{ within_min = 1440, per_person = 1 }]
+notice_bands = []
+# Extra stage-P cost per person when a changed class leaves the rooms its course uses.
+same_room_per_person = 0
+
+[approval]
+enabled = ["cancellation", "people_moved", "cross_building", "late_change", "safety_hold"]
+max_people_moved = 100
+late_change_min = 30
+
+[notifications]
+digest_min = 60
+escalate_after_min = 30
+
+[notifications.routes]
+disruption = { roles = ["officer", "facilities"], severity = "warning" }
+plan_pending = { roles = ["officer"], severity = "warning" }
+plan_applied = { roles = ["officer"], severity = "info" }
+plan_rejected = { roles = ["officer"], severity = "info" }
+plan_stale = { roles = ["officer"], severity = "info" }
+class_changed = { roles = ["people"], severity = "info" }
+escalation = { roles = ["department_head", "officer"], severity = "critical" }

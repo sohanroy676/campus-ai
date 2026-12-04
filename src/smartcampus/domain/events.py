@@ -39,6 +39,7 @@ class Approval(FrozenModel):
 
     approver: Literal["not_needed", "auto", "officer"]
     triggers: tuple[str, ...] = ()
+    by: str | None = None  # the officer's name, for approver "officer"
 
     @model_validator(mode="after")
     def _triggers_need_a_decision(self) -> Self:
@@ -51,6 +52,7 @@ class PlanApplied(_EventBase):
     type: Literal["plan_applied"] = "plan_applied"
     plan: Plan
     approval: Approval | None = None  # None for plans applied without the approval step
+    config_hash: str | None = None  # the campus configuration the plan was made under
 
 
 Event = Annotated[

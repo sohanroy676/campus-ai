@@ -55,3 +55,14 @@ def test_hold_on_a_known_pool_is_accepted() -> None:
         target_kind="equipment", target_id="gpu", interval=Interval(start=at(1, 9), end=at(1, 12))
     )
     assert make_problem(holds=(hold,)).holds == (hold,)
+
+
+def test_a_loan_must_name_a_known_pool_and_hold_units() -> None:
+    from smartcampus.domain.entities import EquipmentLoan
+
+    span = Interval(start=at(1, 9), end=at(1, 10))
+    make_problem(loans=(EquipmentLoan(pool_id="gpu", units=1, interval=span),))
+    with pytest.raises(ValidationError, match="unknown equipment pool"):
+        make_problem(loans=(EquipmentLoan(pool_id="ghost", units=1, interval=span),))
+    with pytest.raises(ValidationError):
+        EquipmentLoan(pool_id="gpu", units=0, interval=span)

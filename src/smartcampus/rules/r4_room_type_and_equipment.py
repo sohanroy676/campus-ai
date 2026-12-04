@@ -4,6 +4,7 @@ Units present in the room (pools on hold excluded) plus units moved in from othe
 each required equipment type. Pools with `movable = false` never move. A moved unit is unavailable
 at its source room from the move start until the borrowing class ends plus the return trip, so at
 every moment the units in use at home plus the units lent out fit the stock of that room and type.
+Units still out on loan from an earlier plan (`problem.loans`) count as lent out for their interval.
 """
 
 from collections import Counter, defaultdict
@@ -121,6 +122,9 @@ def _contention_violations(problem: RecoveryProblem, plan: Plan) -> list[Violati
             continue
         until = lent_until(m.start_min, class_ends.pop(), pool, m.units)
         busy[(pool.room_id, pool.type)].append((m.start_min, until, m.units))
+    for loan in problem.loans:
+        pool = problem.campus.pool(loan.pool_id)
+        busy[(pool.room_id, pool.type)].append((loan.interval.start, loan.interval.end, loan.units))
     stock = contention_capacity(problem)
     for (room_id, eq_type), intervals in sorted(busy.items()):
         for start in sorted({s for s, _, _ in intervals}):
@@ -220,5 +224,18 @@ def _post_contention(ctx: DecisionVars) -> None:
                 )
             )
             demands.append(units)
+        for loan in problem.loans:
+            pool = problem.campus.pool(loan.pool_id)
+            if (pool.room_id, pool.type) != (room_id, eq_type):
+                continue
+            intervals.append(
+                model.new_optional_fixed_size_interval_var(
+                    loan.interval.start,
+                    loan.interval.end - loan.interval.start,
+                    lit,
+                    f"loan_{loan.pool_id}",
+                )
+            )
+            demands.append(loan.units)
         if intervals:
             model.add_cumulative(intervals, demands, stock)

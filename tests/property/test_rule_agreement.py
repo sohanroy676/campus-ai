@@ -1,10 +1,19 @@
 """The validator check and the CP-SAT encoding of each rule must accept exactly the same plans."""
 
 import pytest
+from builders import evolve
 from cp_helpers import allows, conflicting_rules
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
-from strategies import REPRESENTABLE_MODES, borrowing_plans, borrowing_problems, plans, problems
+from strategies import (
+    REPRESENTABLE_MODES,
+    borrowing_plans,
+    borrowing_problems,
+    loans,
+    phase1_problems,
+    plans,
+    problems,
+)
 
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
@@ -24,6 +33,15 @@ def test_check_and_encoding_agree_on_every_representable_plan(
     assert (rule.check(problem, plan) == []) == allows(problem, plan, [rule]), rule.check(
         problem, plan
     )
+
+
+@settings(max_examples=100)
+@given(data=st.data())
+def test_validator_and_full_model_agree_with_loans_still_out(data: st.DataObject) -> None:
+    problem = data.draw(phase1_problems())
+    plan = data.draw(plans(problem, modes=REPRESENTABLE_MODES))
+    violations = validate(problem, plan)
+    assert (violations == []) == allows(problem, plan), violations
 
 
 @settings(max_examples=100)
@@ -59,6 +77,18 @@ def test_infeasible_core_names_at_least_one_really_violated_rule(data: st.DataOb
 @given(data=st.data())
 def test_r4_check_and_encoding_agree_when_only_stock_can_go_wrong(data: st.DataObject) -> None:
     problem = data.draw(borrowing_problems())
+    plan = data.draw(borrowing_plans(problem))
+    rule = RULES_BY_ID[RuleId.R4]
+    assert (rule.check(problem, plan) == []) == allows(problem, plan, [rule]), rule.check(
+        problem, plan
+    )
+
+
+@settings(max_examples=80)
+@given(data=st.data())
+def test_r4_check_and_encoding_agree_on_stock_with_loans_still_out(data: st.DataObject) -> None:
+    base = data.draw(borrowing_problems())
+    problem = evolve(base, loans=data.draw(loans(base)))
     plan = data.draw(borrowing_plans(problem))
     rule = RULES_BY_ID[RuleId.R4]
     assert (rule.check(problem, plan) == []) == allows(problem, plan, [rule]), rule.check(
