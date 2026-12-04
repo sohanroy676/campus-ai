@@ -1,5 +1,6 @@
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from smartcampus.eval.manifest import (
     Manifest,
     check_or_write,
     current_environment,
+    linux_cpu_model,
 )
 from smartcampus.eval.metrics import RunRecord
 from smartcampus.generator.synth import generate_scenario
@@ -117,3 +119,28 @@ def test_an_interrupted_evaluation_resumes_without_duplicates(
     assert sorted(r.instance for r in records) == ["a", "b"]
     lines = (out / RESULTS_FILE).read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2
+
+
+def test_the_linux_cpu_model_comes_from_proc_cpuinfo(tmp_path: Path) -> None:
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text(
+        "processor\t: 0\nvendor_id\t: AuthenticAMD\n"
+        "model name\t: AMD EPYC 7763   64-Core Processor\nflags\t\t: fpu\n\n"
+        "processor\t: 1\nmodel name\t: AMD EPYC 7763   64-Core Processor\n",
+        encoding="utf-8",
+    )
+    assert linux_cpu_model(cpuinfo) == "AMD EPYC 7763 64-Core Processor"
+
+
+def test_no_model_name_or_no_file_gives_an_empty_model(tmp_path: Path) -> None:
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text("processor\t: 0\nmodel name\t:\nCPU part\t: 0xd0c\n", encoding="utf-8")
+    assert linux_cpu_model(cpuinfo) == ""
+    assert linux_cpu_model(tmp_path / "missing") == ""
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux only")
+def test_on_linux_the_environment_names_more_than_the_architecture() -> None:
+    if not linux_cpu_model():
+        pytest.skip("this machine's /proc/cpuinfo has no model name")
+    assert current_environment().cpu not in ("x86_64", "aarch64", "")

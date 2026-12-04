@@ -18,6 +18,7 @@ from smartcampus.eval.metrics import (
     PLAN,
     RunRecord,
     cancel_everything_values,
+    plan_fingerprint,
 )
 from smartcampus.generator.scenario import load_scenario
 from smartcampus.sim.store import EventStore
@@ -54,6 +55,7 @@ def run_one(
     method: Method,
     *,
     commit: str = "",
+    cpu: str = "",
     start_values: StageValues | None = None,
 ) -> RunRecord:
     """Run `method` on `problem`; `PlanInvalidError` (a bug) is not caught.
@@ -88,6 +90,7 @@ def run_one(
             reason=f"{type(error).__name__}: {error}",
             limit_hit=isinstance(error, NoSolutionError),
             commit=commit,
+            cpu=cpu,
             generator_version=generator_version,
             **_settings_fields(method, problem),
         )
@@ -107,6 +110,8 @@ def run_one(
         start_unimproved=method is Method.GREEDY
         or (start_values is not None and result.values >= start_values),
         commit=commit,
+        cpu=cpu,
+        plan_hash=plan_fingerprint(result.plan),
         generator_version=generator_version,
         **_settings_fields(method, problem, result.settings),
     )
@@ -161,7 +166,9 @@ def run_eval(
     records = read_results(results_path)
     done = {(r.instance, r.method) for r in records}
     commit = code_version()
-    check_or_write(out, commit, current_environment())
+    environment = current_environment()
+    check_or_write(out, commit, environment)
+    cpu = environment.cpu
     wanted = {p.stem for p in paths}
     with results_path.open("a", encoding="utf-8", newline="\n") as results:
         for path in paths:
@@ -172,10 +179,12 @@ def run_eval(
             problem = load_scenario(path)
             start_values = _recorded_greedy_values(path.stem, records)
             if start_values is None and Method.GREEDY not in todo:
-                start_values = run_one(path.stem, problem, Method.GREEDY, commit=commit).values
+                start_values = run_one(
+                    path.stem, problem, Method.GREEDY, commit=commit, cpu=cpu
+                ).values
             for method in todo:
                 record = run_one(
-                    path.stem, problem, method, commit=commit, start_values=start_values
+                    path.stem, problem, method, commit=commit, cpu=cpu, start_values=start_values
                 )
                 results.write(record.to_json() + "\n")
                 results.flush()

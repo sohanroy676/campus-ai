@@ -1,0 +1,149 @@
+# Evaluation in GitHub Actions (ADR 0012). Runs only from a bench/* branch, never from main:
+# push a change to .github/eval/current.json on a branch named bench/<something> to start a run
+# (the same pattern as the mac-world benchmarks). There is no dispatch trigger and no run on main.
+# One job per (seed, replica) runs every method on the scenarios matching `pattern`, on its own runner
+# (stages stop at wall-clock limits, so jobs never share a machine). Each job uploads its results
+# even when it fails, times out or is cancelled, and also prints them into its log as base64.
+# The merge job combines the shards with `smartcampus merge` (whole instances from one attempt).
+#
+#   405 run:          scenarios=scenarios/frozen  seeds=1-15     replicas=1  expect=2025
+#   smoke dry run:    scenarios=scenarios/smoke   seeds=201-220  replicas=1  expect=100
+#   CPU variation:    scenarios=scenarios/smoke   seeds=201-220  replicas=6  (no merge; compare replicas)
+
+name: eval
+
+on:
+  push:
+    branches: ["bench/**"]
+    paths: [".github/eval/current.json"]
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12.12"
+  TZ: Etc/UTC
+
+jobs:
+  prep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      scenarios: ${{ steps.m.outputs.scenarios }}
+      methods: ${{ steps.m.outputs.methods }}
+      replicas: ${{ steps.m.outputs.replicas }}
+      expect: ${{ steps.m.outputs.expect }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: python3 .github/scripts/eval_config.py .github/eval/current.json >> "$GITHUB_OUTPUT"
+
+  shard:
+    needs: prep
+    name: s${{ matrix.seed }} r${{ matrix.replica }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.prep.outputs.matrix) }}
+    env:
+      OUT: shard-out/eval-s${{ matrix.seed }}-r${{ matrix.replica }}-a${{ github.run_attempt }}
+      LABEL: eval-s${{ matrix.seed }}-r${{ matrix.replica }}-a${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Python and dependencies
+        run: |
+          uv python install "$PYTHON_VERSION"
+          uv sync --frozen --python "$PYTHON_VERSION"
+
+      - name: Clean tree
+        run: |
+          dirty=$(git status --porcelain --untracked-files=no)
+          if [ -n "$dirty" ]; then echo "Tracked files changed after setup:"; echo "$dirty"; exit 1; fi
+          echo "commit $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Machine
+        run: |
+          { echo "### ${LABEL}"; echo '```'; grep -m1 "model name" /proc/cpuinfo; echo "CPUs: $(nproc)";
+            free -g | head -2; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Evaluate
+        timeout-minutes: 300
+        env:
+          SCENARIOS: ${{ needs.prep.outputs.scenarios }}
+          METHODS: ${{ needs.prep.outputs.methods }}
+          PATTERN: ${{ matrix.pattern }}
+        run: |
+          mkdir -p "$OUT"
+          set -o pipefail
+          uv run --frozen smartcampus eval "$SCENARIOS" --methods "$METHODS" --pattern "$PATTERN" \
+            --out "$OUT" 2>&1 | tee "$OUT/eval.log"
+
+      - name: Print results into the log
+        if: always()
+        run: python3 .github/scripts/bundle.py print "$OUT" "$LABEL"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.LABEL }}
+          path: ${{ env.OUT }}/
+          if-no-files-found: warn
+          retention-days: 30
+
+  merge:
+    needs: [prep, shard]
+    if: ${{ always() && needs.prep.outputs.replicas == '1' && needs.prep.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Python and dependencies
+        run: |
+          uv python install "$PYTHON_VERSION"
+          uv sync --frozen --python "$PYTHON_VERSION"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: eval-s*
+          path: shards/
+
+      - name: Merge
+        env:
+          METHODS: ${{ needs.prep.outputs.methods }}
+          EXPECT: ${{ needs.prep.outputs.expect }}
+        run: |
+          set -o pipefail
+          args=(shards/ --out merged/ --methods "$METHODS")
+          if [ -n "$EXPECT" ]; then args+=(--expect "$EXPECT"); fi
+          uv run --frozen smartcampus merge "${args[@]}" 2>&1 | tee merge.log
+          cat merged/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Print merged results into the log
+        if: always()
+        run: python3 .github/scripts/bundle.py print merged "merged-${{ github.run_id }}"
+
+      - name: Upload merged results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merged-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: |
+            merged/
+            merge.log
+          if-no-files-found: warn
+          retention-days: 90

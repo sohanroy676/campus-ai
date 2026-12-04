@@ -42,8 +42,29 @@ class Manifest:
         return cls(data["commit"], Environment(**data["environment"]), data["started"])
 
 
+CPUINFO = Path("/proc/cpuinfo")
+
+
+def linux_cpu_model(cpuinfo: Path = CPUINFO) -> str:
+    """The first "model name" in `/proc/cpuinfo`, or "" if there is none (e.g. on ARM)."""
+    try:
+        text = cpuinfo.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    for line in text.splitlines():
+        key, sep, value = line.partition(":")
+        if sep and key.strip() == "model name" and value.strip():
+            return " ".join(value.split())
+    return ""
+
+
 def _cpu_model() -> str:
-    """The CPU model name; `platform.processor()` alone gives only the family on Windows."""
+    """The CPU model name; `platform.processor()` alone gives only the family (Windows) or the
+    architecture (Linux, "x86_64"), which cannot tell two hosted runners apart."""
+    if sys.platform.startswith("linux"):
+        model = linux_cpu_model()
+        if model:
+            return model
     if sys.platform == "win32":
         try:
             out = subprocess.run(

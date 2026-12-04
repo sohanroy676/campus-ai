@@ -34,7 +34,8 @@
 - Generate a scenario: `uv run smartcampus generate --size small --load 75 --severity room --seed 1 --out scenarios/`
 - Run one scenario: `uv run smartcampus run scenarios/small-75-room-s1.json --method joint --report out/run.json`
 - Compare methods on one scenario: `uv run smartcampus compare scenarios/small-75-room-s1.json`
-- Evaluate a frozen set: `uv run smartcampus eval scenarios/frozen/ --methods all --out results/`
+- Evaluate a frozen set: `uv run smartcampus eval scenarios/frozen/ --methods all --out results/` (the full run goes to GitHub Actions: workflow `eval`, ADR 0012)
+- Merge Actions shards: `uv run smartcampus merge <shard dirs or artifact folder> --out results/ --methods all --expect 2025`
 - Live demo dashboard: `uv sync --extra api` then `uv run smartcampus demo [--scenario ac-failure|ac-cascade|generated-small] [--port 8000]` (`docs/demo.md`)
 - API (v0.5+): `uv run uvicorn smartcampus.api.app:app --reload --port 8000`
 - Web view (v0.5+): `cd web && npm install && npm run dev`

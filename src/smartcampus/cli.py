@@ -1,4 +1,4 @@
-"""Typer entry point: generate, run, cascade, compare, demo, eval."""
+"""Typer entry point: generate, run, cascade, compare, demo, eval, merge."""
 
 from pathlib import Path
 from typing import Annotated
@@ -8,7 +8,8 @@ import typer
 from smartcampus.coordinator.followups import FollowupError, load_followups
 from smartcampus.coordinator.loop import recover
 from smartcampus.coordinator.run import Method, run_scenario
-from smartcampus.eval.harness import run_eval, run_one
+from smartcampus.eval.harness import RESULTS_FILE, run_eval, run_one
+from smartcampus.eval.merge import MERGE_FILE, MergeError, merge, merge_summary
 from smartcampus.eval.report import format_report
 from smartcampus.generator.scenario import ScenarioError, load_scenario, save_scenario
 from smartcampus.generator.synth import GeneratorError, generate_scenario
@@ -221,3 +222,54 @@ def eval_(
     report = out / "report.md"
     report.write_text(format_report(records), encoding="utf-8", newline="\n")
     typer.echo(f"{len(records)} run(s); report: {report}")
+
+
+@app.command(name="merge")
+def merge_(
+    shards: Annotated[
+        list[Path],
+        typer.Argument(help="Shard result directories, or folders that hold them (artifacts)."),
+    ],
+    out: Annotated[Path, typer.Option(help="Directory for the merged results.")] = Path("results/"),
+    methods: Annotated[str, typer.Option(help="Methods every instance must have, or 'all'.")] = (
+        "all"
+    ),
+    expect: Annotated[
+        int | None, typer.Option(help="Number of records the merged set must hold.")
+    ] = None,
+) -> None:
+    """Merge evaluation shards into one results.jsonl, report.md and merge.json in --out.
+
+    Each instance is taken whole from the latest attempt that completed it; incomplete instances
+    are dropped and listed in merge.json. Shards must share one clean commit and the same Python
+    and library versions.
+
+    Exit codes: 0 merged; 1 the shards cannot be merged (mixed code, wrong count); 2 bad options.
+    """
+    try:
+        chosen = [m.value for m in _parse_methods(methods)]
+    except ValueError as error:
+        typer.echo(f"smartcampus merge: {error}", err=True)
+        raise typer.Exit(code=2) from error
+    results = out / RESULTS_FILE
+    if results.exists() and results.stat().st_size > 0:
+        typer.echo(f"smartcampus merge: {results} has records; use an empty --out", err=True)
+        raise typer.Exit(code=2)
+    try:
+        merged = merge(shards, chosen, expect)
+    except MergeError as error:
+        typer.echo(f"smartcampus merge: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    out.mkdir(parents=True, exist_ok=True)
+    results.write_text(
+        "".join(r.to_json() + "\n" for r in merged.records), encoding="utf-8", newline="\n"
+    )
+    (out / MERGE_FILE).write_text(merge_summary(merged), encoding="utf-8", newline="\n")
+    report = out / "report.md"
+    report.write_text(format_report(merged.records), encoding="utf-8", newline="\n")
+    dropped = sum(len(v) for v in merged.dropped.values())
+    typer.echo(
+        f"{len(merged.records)} record(s) from {len(merged.used)} instance(s) and "
+        f"{len(merged.attempts)} attempt(s); {dropped} incomplete instance attempt(s) dropped; "
+        f"report: {report}"
+    )
