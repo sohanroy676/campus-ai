@@ -1,25 +1,51 @@
 # Roadmap
 
-## Now (weeks 1–4: v0.1 and v0.2)
-- Interviews with a timetabling officer and a facilities manager.
-- Gate 1 reached (2026-10-29): `smartcampus run scenarios/dev/ac-failure.json --method joint|greedy` runs end to end. The event log, greedy baseline and CP-SAT solver are done.
+Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing after a campus disruption, first for one campus in India in shadow mode, later for more. The v1.0 research result is done. Full plan: the "Campus-ai: final project plan" Claude Doc (https://claude.ai/artifact/CgxUuJkPev4Q8tjbyG5VCr); evidence: the research report (https://claude.ai/artifact/WcZvsE9XYUVfMjQKMqGm1Y). Every phase ends at a gate you can stop at. New model features go in a new generator version and a new set, never `scenarios/frozen/`.
 
-## Next (weeks 5–10: v0.3 to v0.5)
-- Seeded synthetic generator and the frozen 405-instance set are done (`smartcampus generate`, spec section 8). Still to do: an ITC 2019 loader (waits for the data files).
-- Repair-overrun and second-event re-planning loop (the events and stale-plan rejection exist in `sim/`, and `impact/` derives the window and movable set) and approval triggers.
-- Sequential and re-solve baselines and the evaluation harness are done (spec sections 9 and 10). Contract-net is built (spec section 9, `agents/`); the repair-overrun loop and approval triggers too (ADR 0008).
-- Gate 2 reached (2026-12-04): all five comparators ran on the 405-instance frozen v1.0 evaluation set (20 smoke instances are separate and not counted), in GitHub Actions (ADR 0012); plan on 2,025 of 2,025 runs. Results: `docs/results/v1.0-evaluation-2026-12-04.md`.
-- Results view through FastAPI and a simple React page. The live demo dashboard is built (`smartcampus demo`, `docs/demo.md`, ADR 0011: static page, no React build); a results view of the full run is still to do.
+## Done (v0.1 to v0.5 research system)
+- Gate 1 (2026-10-29): `smartcampus run` works end to end with the event log, greedy baseline and CP-SAT solver.
+- Seeded generator and the frozen 405-instance set; five methods (greedy, sequential, re-solve, joint, contract-net); evaluation harness, statistics and report; repair-overrun loop and approval triggers (ADR 0008); live demo dashboard (ADR 0011).
+- v1.0 run done (2026-12-04): all five methods on 405 instances in GitHub Actions (ADR 0012); plan on 2,025 of 2,025. Results: `docs/results/v1.0-evaluation-2026-12-04.md`. Wall-clock limits kept; CPU variation reported (`docs/results/cpu-variation-2026-12-04.md`).
 
-## Later ideas (only if Gate 2 passes, or after v1.0)
-- An energy cost term in the objective.
-- LLM rewording of template explanations.
-- Contract-net at larger scale, and event and auditorium bookings.
-- Real maintenance-log calibration and robust planning over sampled repair times.
+## Phase 0: finish v1.0 (DONE 2026-12-04)
+- Eval changes, `eval.yml` shards, CPU-variation test, freeze marker `bench/v1.0-freeze`, 405 run, report.
+- Still open from Phase 0: officer review of 5 plans (waits for the interviews).
+
+## Phase 1: configuration core (DONE 2026-12-04, ADR 0013)
+- Built: config and v1.0 preset, inbox log, approve/reject/replan/what-if, notice and same-room terms (off by default), equipment-loan fix. Left over: inbox in the dashboard, lock a class, 2 to 3 plan alternatives, cost card, weekly fairness report.
+- Original scope:
+- Per-campus config (versioned, validated, hash stored with each plan) and a "v1.0 preset" that reproduces v1.0 plans (golden test).
+- Notifications in their own log (severity, digest, escalation); approve, reject, lock; what-if; plan alternatives; "what it cost" card; fairness report.
+- Notice-period cost and same-room preference (off in the v1.0 preset); fix the equipment-loan gap in `coordinator/replan.py`.
+
+## Phase 2: priority, fairness, fallback (NEXT, 4 to 5 weeks)
+- Priority presets and officer overrides mapped to 2 to 3 tiers in C and a multiplier in P (ADR 0002 amendment); fairness over the term.
+- Fallback ladder: in-person re-plan, make-up slot, online (only online-capable class types, off by default), cancel.
+- Generator v2: priorities, power cuts, heat-driven AC faults, Saturday make-up slots. All five methods use the same objective.
+
+## Officer and facilities interviews (about March to April 2027)
+- Review of 5 plans; re-rank Phases 3 to 6 from the findings. The pilot is gated on this.
+
+## Phase 3: configurable calendar and real data (6 to 9 weeks)
+- Teaching days, hours and slot length from config (v1.0 stays Monday to Friday, 30 minutes); ITC 2019 loader with synthetic equipment; Southampton room mix; CSV and iCal import with data-quality checks.
+
+## Phase 4: exams (3 to 5 weeks)
+- Exams as movable classes with seating, invigilators, same-day limits, strict approval; "who controls it" per exam type (university exams locked by default).
+
+## Phase 5: energy (4 to 6 weeks)
+- HVAC zones, selectable target (cost, carbon, peak), conditioning lead time, waste view; week-wide room reassignment with times fixed (ADR 0014). Simulated estimates only.
+
+## Phase 6: uncertainty and maintenance (4 to 8 weeks)
+- Recovery over sampled repair times; degradation model, risk-aware placement, maintenance in idle slots.
+
+## Product track (alongside Phases 1 to 3)
+- Sign-in and roles, audit, PostgreSQL and deployment, reliability fallbacks, real web UI, security review, privacy and legal review (India's DPDP Rules, about May 2027).
+- Pilot gate: interviews done, legal review done, `PRE-DEPLOY-CHECKLIST.md` passed; shadow mode for a full semester first (earliest July 2027, more likely January 2028).
+- After the first pilot: multi-campus tenants, student information system integration.
 
 ## Explicitly not planned
-- Real building, HVAC or safety system control.
-- Real personal data.
-- Transport and shuttles, attendance, a chatbot, or full timetable generation.
-- Production deployment.
-- Real-world savings claims.
+- Real HVAC, building or safety system control (building data is read-only advice).
+- Generating a full timetable from scratch.
+- Attendance, transport and shuttles, a chatbot.
+- Real-world savings claims without real meter data.
+- The LLM checking rules, choosing plans or writing state.
