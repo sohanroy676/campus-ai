@@ -9,7 +9,7 @@ sorted or ordered lists, so the output does not depend on hash order.
 
 import random
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 
 from smartcampus.domain.entities import (
     Activity,
@@ -35,17 +35,26 @@ from smartcampus.domain.time import (
     end_of_teaching_day,
     slot_to_minute,
 )
+from smartcampus.generator.synth_v2 import (
+    V2_ONLY_SEVERITIES,
+    V2_VARIANTS,
+    v2_disruption,
+    v2_objective,
+    v2_people_and_kinds,
+)
 from smartcampus.impact.derive import derive_recovery
 from smartcampus.rules._shared import MAX_BACK_TO_BACK_TRAVEL_MIN
 from smartcampus.rules.validator import validate
 
-GENERATOR_VERSION: Final = "1"
+GENERATOR_VERSION: Final = "1"  # the default; "2" adds Phase 2 features (ADR 0017)
+GENERATOR_VERSIONS: Final = ("1", "2")
 
 SIZES: Final = ("small", "medium", "large")
 LOADS: Final = (50, 75, 90)
 SEVERITIES: Final = ("room", "building", "hold")
+SEVERITIES_V2: Final = (*SEVERITIES, "power_cut", "heatwave")
 
-PLAN_LEAD_MIN = 120  # the disruption is known two hours before it starts
+PLAN_LEAD_MIN = 120  # the disruption is known two hours before it starts (as in synth_v2)
 MAX_BUILD_TRIES = 10
 FAULT_KINDS = ("ac_failure", "flooding", "power_outage")
 GPU_UNITS = 4
@@ -69,17 +78,40 @@ _SIZE_SPECS: Final = {
 }
 
 
-def generate_scenario(size: str, load: int, severity: str, seed: int) -> RecoveryProblem:
-    """A seeded recovery problem. Raises `GeneratorError` for unknown parameters."""
+def generate_scenario(
+    size: str,
+    load: int,
+    severity: str,
+    seed: int,
+    version: str = GENERATOR_VERSION,
+    variant: str | None = None,
+) -> RecoveryProblem:
+    """A seeded recovery problem. Raises `GeneratorError` for unknown parameters.
+
+    Version "1" is the v1.0 generator, unchanged byte for byte. Version "2" adds kinds of class,
+    years of study, a term move history, power cuts and heatwaves, and the v2 objective and
+    fallback ladder (`synth_v2.py`); its random stream is its own. Variant "flat-priority"
+    (version 2 only) is the same instance with priority weights off, to measure what priority does.
+    """
+    if variant is not None and (version == "1" or variant not in V2_VARIANTS):
+        raise GeneratorError(f"variant must be one of {', '.join(V2_VARIANTS)} (version 2 only)")
+    if version not in GENERATOR_VERSIONS:
+        raise GeneratorError(f"version must be one of {', '.join(GENERATOR_VERSIONS)}")
     if size not in _SIZE_SPECS:
         raise GeneratorError(f"size must be one of {', '.join(SIZES)}, got {size!r}")
     if not 10 <= load <= 95:
         raise GeneratorError(f"load must be a percentage from 10 to 95, got {load}")
-    if severity not in SEVERITIES:
-        raise GeneratorError(f"severity must be one of {', '.join(SEVERITIES)}, got {severity!r}")
-    rng = random.Random(f"{GENERATOR_VERSION}/{size}/{load}/{severity}/{seed}")
+    allowed = SEVERITIES if version == "1" else SEVERITIES_V2
+    if severity not in allowed:
+        raise GeneratorError(f"severity must be one of {', '.join(allowed)}, got {severity!r}")
+    rng = random.Random(f"{version}/{size}/{load}/{severity}/{seed}")
     provenance = Provenance(
-        generator_version=GENERATOR_VERSION, seed=seed, size=size, load=load, severity=severity
+        generator_version=version,
+        seed=seed,
+        size=size,
+        load=load,
+        severity=severity,
+        variant=variant,
     )
     for _ in range(MAX_BUILD_TRIES):
         problem = _build(rng, _SIZE_SPECS[size], load, severity, provenance)
@@ -105,7 +137,16 @@ def _build(
     activities = _timetable(rng, campus, cohorts, faculty, load)
     if not activities:
         return None
-    faults, holds, plan_time = _disruption(rng, campus, activities, severity)
+    if provenance.generator_version == "1":
+        faults, holds, plan_time = _disruption(rng, campus, activities, severity)
+        extra: dict[str, Any] = {}
+    else:
+        cohorts, activities, extra = v2_people_and_kinds(rng, cohorts, activities)
+        faults, holds, plan_time = (
+            v2_disruption(rng, campus, activities, severity)
+            if severity in V2_ONLY_SEVERITIES
+            else _disruption(rng, campus, activities, severity)
+        )
     draft = RecoveryProblem(
         campus=campus,
         cohorts=cohorts,
@@ -117,8 +158,11 @@ def _build(
         window=Interval(start=plan_time, end=plan_time + SLOT_MINUTES),
         plan_time_min=plan_time,
         provenance=provenance,
+        **extra,
     )
     problem = derive_recovery(draft)
+    if provenance.generator_version != "1":
+        problem = v2_objective(problem, provenance.variant)
     # Cancelling every movable class is the plan that always exists unless the fixed classes
     # already break a rule, so an empty violation list means the scenario is solvable.
     everything_cancelled = Plan(

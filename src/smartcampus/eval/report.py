@@ -230,6 +230,32 @@ def _machine_lines(records: Sequence[RunRecord]) -> list[str]:
     return [*lines, ""]
 
 
+def _ladder_lines(records: Sequence[RunRecord]) -> list[str]:
+    """Cancellations per priority tier and fallback use per method (generator v2 and later)."""
+    if not any(r.cancelled_by_tier or r.makeup_classes or r.online_classes for r in records):
+        return []
+    lines = [
+        "## Priority and fallback",
+        "",
+        "Totals over each method's solved runs. Stage C above is a weighted count when priority "
+        "is on; these are plain class counts.",
+        "",
+        "| method | cancelled tier 0 | cancelled tier 1 | cancelled tier 2 | make-up slots | "
+        "online |",
+        "|---|---|---|---|---|---|",
+    ]
+    for m in _methods(records):
+        solved = [r for r in records if r.method == m and r.solved]
+        tiers = [
+            sum(r.cancelled_by_tier[t] for r in solved if r.cancelled_by_tier) for t in range(3)
+        ]
+        lines.append(
+            f"| {m} | {tiers[0]} | {tiers[1]} | {tiers[2]} | "
+            f"{sum(r.makeup_classes for r in solved)} | {sum(r.online_classes for r in solved)} |"
+        )
+    return [*lines, ""]
+
+
 def format_report(records: Sequence[RunRecord]) -> str:
     lines = [
         "# Evaluation report",
@@ -244,6 +270,7 @@ def format_report(records: Sequence[RunRecord]) -> str:
         subset = [r for r in records if r.size == size]
         if subset:
             lines += format_section(subset, f"Size {size}")
+    lines += _ladder_lines(records)
     lines += _machine_lines(records)
     lines += ["## Threats to validity", "", *[f"- {t}" for t in THREATS], ""]
     return "\n".join(lines)

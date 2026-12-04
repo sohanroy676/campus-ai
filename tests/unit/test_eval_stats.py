@@ -165,3 +165,19 @@ def test_by_instance_groups_methods() -> None:
 def test_a_damaged_record_line_is_an_error(bad: str) -> None:
     with pytest.raises((ValueError, KeyError, TypeError)):
         RunRecord.from_json(bad)
+
+
+def test_the_report_shows_tiers_and_fallback_only_when_records_have_them() -> None:
+    from dataclasses import replace
+
+    from smartcampus.eval.report import format_report
+
+    plain = [record("i1", "joint", values(1)), record("i1", "greedy", values(2))]
+    assert "## Priority and fallback" not in format_report(plain)
+    ladder = [
+        replace(plain[0], cancelled_by_tier=[1, 0, 0], makeup_classes=2),
+        replace(plain[1], cancelled_by_tier=[1, 1, 0], online_classes=1),
+    ]
+    text = format_report(ladder)
+    assert "| joint | 1 | 0 | 0 | 2 | 0 |" in text
+    assert "| greedy | 1 | 1 | 0 | 0 | 1 |" in text
