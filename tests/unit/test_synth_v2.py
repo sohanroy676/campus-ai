@@ -1,5 +1,8 @@
 """Generator version 2 (ADR 0017): Phase 2 features, its own stream, v1 untouched."""
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -103,3 +106,23 @@ def test_the_flat_priority_variant_is_the_same_instance_with_priority_off() -> N
     assert flat.provenance is not None and flat.provenance.variant == "flat-priority"
     with pytest.raises(GeneratorError, match="variant"):
         generate_scenario("small", 75, "room", 1, variant="flat-priority")
+
+
+def test_v2_files_do_not_depend_on_the_string_hash_seed() -> None:
+    """Sets dump in hash order unless sorted; the same file must come out of every process."""
+    code = (
+        "from smartcampus.generator.synth import generate_scenario;"
+        "from smartcampus.generator.scenario import dump_scenario;"
+        "print(dump_scenario(generate_scenario('small', 50, 'heatwave', 1, version='2')), end='')"
+    )
+    outputs = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            env={**os.environ, "PYTHONHASHSEED": str(seed)},
+            capture_output=True,
+            check=True,
+            text=True,
+        ).stdout
+        for seed in range(8)
+    }
+    assert len(outputs) == 1

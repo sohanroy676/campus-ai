@@ -19,7 +19,9 @@ _DERIVED_KEYS = frozenset({"window", "movable_activity_ids"})
 _DRAFT_FIELDS: dict[str, Any] = {"window": {"start": 0, "end": 1}, "movable_activity_ids": []}
 
 # Set-valued fields are written sorted, so the same problem always gives the same file.
-_SET_FIELDS = frozenset({"allowed_room_types", "movable_activity_ids"})
+_SET_FIELDS = frozenset(
+    {"allowed_room_types", "movable_activity_ids", "makeup_kinds", "online_kinds"}
+)
 
 # Fields added after generator version 1; left out when empty so v1 files stay byte for byte.
 _LEFT_OUT_WHEN_EMPTY = ("loans", "prior_moves_this_term")
