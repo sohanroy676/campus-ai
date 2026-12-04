@@ -1,8 +1,8 @@
 {
   "scenarios": "scenarios/smoke",
-  "seeds": "201",
+  "seeds": "201-220",
   "pattern": "*-s{seed}.json",
   "methods": "all",
   "replicas": 1,
-  "expect": ""
+  "expect": "100"
 }
