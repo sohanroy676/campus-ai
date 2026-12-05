@@ -2,7 +2,7 @@
   "scenarios": "scenarios/v2-flat",
   "seeds": "1-15",
   "pattern": "*-s{seed}.json",
-  "methods": "greedy,joint",
+  "methods": "joint,greedy",
   "replicas": 1,
   "expect": "450"
 }
