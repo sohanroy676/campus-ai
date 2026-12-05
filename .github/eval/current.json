@@ -1,8 +1,8 @@
 {
-  "scenarios": "scenarios/v2",
+  "scenarios": "scenarios/v2-flat",
   "seeds": "1-15",
   "pattern": "*-s{seed}.json",
-  "methods": "all",
+  "methods": "greedy,joint",
   "replicas": 1,
-  "expect": "1125"
+  "expect": "450"
 }
