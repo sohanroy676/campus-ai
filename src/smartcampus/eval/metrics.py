@@ -7,6 +7,7 @@ from typing import Any
 
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import PRIORITY_TIERS, RecoveryProblem
+from smartcampus.generator.synth_v2 import V2_CONFIG
 from smartcampus.solver.objective import StageValues, evaluate
 
 METRICS = ("cancellations", "people_moved", "delay", "cost", "start_shift", "tie_break")
@@ -94,13 +95,21 @@ def plan_fingerprint(plan: Plan) -> str:
 
 
 def cancelled_by_tier(problem: RecoveryProblem, plan: Plan) -> list[int]:
-    """Cancelled movable classes per priority tier; empty when priority is off."""
+    """Cancelled movable classes per priority tier; empty when the problem has no tiers.
+
+    A v2 flat-priority instance plans with priority off, but is counted by the tiers its
+    priority twin uses (`V2_CONFIG`), so the two runs can be compared tier by tier.
+    """
     options = problem.objective
-    if options is None or not options.priority_active:
+    if options is not None and options.priority_active:
+        tiers = dict(options.priority_tiers)
+    elif problem.provenance is not None and problem.provenance.variant == "flat-priority":
+        tiers = V2_CONFIG.priority.tiers_for(problem)
+    else:
         return []
     counts = [0] * PRIORITY_TIERS
     for activity_id in plan.cancelled & problem.movable_activity_ids:
-        counts[options.tier(activity_id)] += 1
+        counts[tiers.get(activity_id, 0)] += 1
     return counts
 
 
