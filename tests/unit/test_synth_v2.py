@@ -126,3 +126,20 @@ def test_v2_files_do_not_depend_on_the_string_hash_seed() -> None:
         for seed in range(8)
     }
     assert len(outputs) == 1
+
+
+def test_a_flat_priority_run_is_counted_by_its_twins_tiers() -> None:
+    from smartcampus.eval.metrics import cancelled_by_tier
+
+    weighted = generate_scenario("small", 90, "building", 11, version="2")
+    flat = generate_scenario("small", 90, "building", 11, version="2", variant="flat-priority")
+    tiers = weighted.objective.priority_tiers if weighted.objective else {}
+    movable = sorted(flat.movable_activity_ids)
+    plan = Plan(based_on_version=0, cancelled=frozenset(movable))
+    expected = [0, 0, 0]
+    for activity_id in movable:
+        expected[tiers.get(activity_id, 0)] += 1
+    assert sum(expected[1:]) > 0  # the instance has high-priority classes to count
+    assert cancelled_by_tier(flat, plan) == expected == cancelled_by_tier(weighted, plan)
+    v1 = generate_scenario("small", 90, "building", 11)
+    assert cancelled_by_tier(v1, Plan(based_on_version=0)) == []
