@@ -18,8 +18,8 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Notifications in their own log (severity, digest, escalation); approve, reject, lock; what-if; plan alternatives; "what it cost" card; fairness report.
 - Notice-period cost and same-room preference (off in the v1.0 preset); fix the equipment-loan gap in `coordinator/replan.py`.
 
-## Phase 2: priority, fairness, fallback (BUILT 2026-12-04, ADRs 0015 to 0017; v2 evaluation run pending)
-- Built: priority tiers with officer overrides, term fairness, make-up slots and online fallback, generator v2 with `scenarios/v2/` and `scenarios/v2-flat/` (`docs/phase2.md`). Make-up slots fall on the next weekday until the Phase 3 calendar. Gate: the v2 Actions run.
+## Phase 2: priority, fairness, fallback (DONE 2026-12-05, ADRs 0015 to 0017; gate in `docs/results/v2-evaluation-2026-12-05.md`)
+- Built: priority tiers with officer overrides, term fairness, make-up slots and online fallback, generator v2 with `scenarios/v2/` and `scenarios/v2-flat/` (`docs/phase2.md`). Make-up slots fall on the next weekday until the Phase 3 calendar. Gate result: joint vs sequential 162 / 57 / 6; priority cuts critical cancellations 10 to 0 and high 108 to 60, but costs 84 more normal ones (total +13%), so the weights stay provisional until the interviews.
 - Priority presets and officer overrides mapped to 2 to 3 tiers in C and a multiplier in P (ADR 0002 amendment); fairness over the term.
 - Fallback ladder: in-person re-plan, make-up slot, online (only online-capable class types, off by default), cancel.
 - Generator v2: priorities, power cuts, heat-driven AC faults, Saturday make-up slots. All five methods use the same objective.

@@ -146,12 +146,15 @@
   - Plan alternatives (`replan --method A --method B`, up to 3, duplicates dropped, `officer_choice` when no trigger fired) and the cost card (`reporting/cost_card.py`, shown with every plan)
   - Dashboard: Inbox panel (notices from the disruption and each applied plan) and the cost card per proposal (`api/demo.py`)
 
+- v2 evaluation and Phase 2 gate (runs 47469839213, 47487190072 on `bench/v2`; PR #22 counts flat runs by v2 tiers) - 2026-12-05
+  - Plan on 1,125 + 450 of all; joint vs sequential 162 / 57 / 6; joint priority vs flat: high/critical cancellations -58 (critical 10 to 0), normal +84, total +13%. Weights provisional until interviews. `docs/results/v2-evaluation-2026-12-05.md`, `docs/results/v2/`
+  - Artifact downloads are blocked by the cloud proxy; results are read from the merge job log with `.github/scripts/bundle.py read`
+
 ## In progress
 
-- v2 evaluation in Actions: needs a push to a new `bench/v2` branch (asked the user). Then the Phase 2 gate report in `docs/results/v2/`.
+- Nothing running.
 
 ## Next
 
-- Phase 2 gate (v2 run). Phase 1 leftovers are all built.
 - Officer and facilities interviews: kit in `docs/interviews/` (README session plans, `plan-review-pack.md` from `scripts/make_review_pack.py`, `feedback-template.md`). Phases 3 to 6 wait for their re-ranking.
 - ITC 2019 loader when the data files exist.
