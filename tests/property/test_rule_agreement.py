@@ -10,6 +10,7 @@ from strategies import (
     borrowing_plans,
     borrowing_problems,
     calendar_problems,
+    exam_problems,
     fallback_problems,
     loans,
     phase1_problems,
@@ -128,5 +129,27 @@ def test_r1_and_r6_agree_alone_with_online_classes(rule: HardRule, data: st.Data
 def test_validator_and_full_model_agree_under_another_calendar(data: st.DataObject) -> None:
     problem = data.draw(calendar_problems())
     plan = data.draw(plans_with_online(problem, modes=REPRESENTABLE_MODES))
+    violations = validate(problem, plan)
+    assert (violations == []) == allows(problem, plan), violations
+
+
+@pytest.mark.parametrize(
+    "rule", [RULES_BY_ID[r] for r in (RuleId.R1, RuleId.R3, RuleId.R9)], ids=["R1", "R3", "R9"]
+)
+@settings(max_examples=80)
+@given(data=st.data())
+def test_exam_rules_agree_alone(rule: HardRule, data: st.DataObject) -> None:
+    problem = data.draw(exam_problems())
+    plan = data.draw(plans(problem, modes=REPRESENTABLE_MODES))
+    assert (rule.check(problem, plan) == []) == allows(problem, plan, [rule]), rule.check(
+        problem, plan
+    )
+
+
+@settings(max_examples=120)
+@given(data=st.data())
+def test_validator_and_full_model_agree_with_exams(data: st.DataObject) -> None:
+    problem = data.draw(exam_problems())
+    plan = data.draw(plans(problem, modes=REPRESENTABLE_MODES))
     violations = validate(problem, plan)
     assert (violations == []) == allows(problem, plan), violations

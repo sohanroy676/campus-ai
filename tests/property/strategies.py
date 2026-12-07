@@ -22,6 +22,8 @@ from smartcampus.domain.entities import (
 )
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import (
+    ExamInfo,
+    ExamOptions,
     FallbackOptions,
     NoticeBand,
     ObjectiveOptions,
@@ -247,6 +249,9 @@ def plans(
                 if s in starts
             }
         )
+        if not starts:  # a time-fixed exam whose start lies outside the window
+            cancelled.add(aid)
+            continue
         start_choice = st.sampled_from(starts)
         if adjacent:
             start_choice = st.one_of(start_choice, st.sampled_from(adjacent))
@@ -458,3 +463,27 @@ CALENDARS = (
 def calendar_problems(draw: st.DrawFn) -> RecoveryProblem:
     """`fallback_problems()` under a calendar other than v1.0's."""
     return evolve(draw(fallback_problems()), calendar=draw(st.sampled_from(CALENDARS)))
+
+
+@st.composite
+def exam_problems(draw: st.DrawFn) -> RecoveryProblem:
+    """`problems()` where some classes are exams: alternate seating, invigilators, time-fixed
+    starts, a same-day limit and limited staff (Phase 4, ADR 0019)."""
+    base = draw(problems())
+    ids = sorted(a.id for a in base.activities)
+    chosen = draw(st.sets(st.sampled_from(ids), min_size=1))
+    classes = {
+        aid: ExamInfo(
+            exam_type=draw(st.sampled_from(["internal", "university"])),
+            seats_per_student=draw(st.integers(1, 2)),
+            invigilators=draw(st.integers(0, 2)),
+            time_fixed=draw(st.booleans()),
+        )
+        for aid in sorted(chosen)
+    }
+    exams = ExamOptions(
+        classes=classes,
+        max_per_cohort_day=draw(st.integers(1, 2)),
+        invigilators_available=draw(st.none() | st.integers(0, 3)),
+    )
+    return evolve(base, exams=exams)

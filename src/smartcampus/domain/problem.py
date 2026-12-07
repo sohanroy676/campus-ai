@@ -154,6 +154,35 @@ class FallbackOptions(FrozenModel):
         return bool(self.makeup_kinds or self.online_kinds)
 
 
+class ExamInfo(FrozenModel):
+    """How one class is an exam (Phase 4, ADR 0019).
+
+    - `exam_type`: who sets it, e.g. "internal" (the campus) or "university".
+    - `seats_per_student`: 2 for alternate seating; rule R3 needs cohort size x this many seats.
+    - `invigilators`: staff the exam needs while it runs (rule R9).
+    - `time_fixed`: the campus may change the room but not the time ("who controls it"); the
+      configuration sets it for university exams by default.
+    """
+
+    exam_type: str = Field(min_length=1, max_length=40)
+    seats_per_student: int = Field(default=1, ge=1, le=3)
+    invigilators: int = Field(default=1, ge=0, le=50)
+    time_fixed: bool = False
+
+
+class ExamOptions(FrozenModel):
+    """The exams of a problem and the limits rule R9 enforces. None on the problem: no exams.
+
+    - `classes`: exam settings per activity id (resolved from the configuration's `[exams]`).
+    - `max_per_cohort_day`: a cohort sits at most this many exams on one day.
+    - `invigilators_available`: staff for all exams at any one time; None = no limit.
+    """
+
+    classes: dict[str, ExamInfo] = Field(min_length=1)
+    max_per_cohort_day: int = Field(default=1, ge=1, le=4)
+    invigilators_available: int | None = Field(default=None, ge=0)
+
+
 class RecoveryProblem(FrozenModel):
     campus: Campus
     cohorts: tuple[Cohort, ...]
@@ -174,6 +203,7 @@ class RecoveryProblem(FrozenModel):
     objective: ObjectiveOptions | None = None  # None: the v1.0 objective (no optional terms)
     fallback: FallbackOptions | None = None  # None: no make-up slots and no online (v1.0)
     calendar: Calendar | None = None  # None: Monday to Friday, 08:00 to 18:00, 30 minutes (v1.0)
+    exams: ExamOptions | None = None  # None: no class is an exam (v1.0); Phase 4, ADR 0019
 
     @model_validator(mode="after")
     def _check_references(self) -> Self:
@@ -213,6 +243,8 @@ class RecoveryProblem(FrozenModel):
             activity_ids
         ):
             raise ValueError("priority_tiers names an unknown activity")
+        if self.exams is not None and not set(self.exams.classes) <= set(activity_ids):
+            raise ValueError("exams names an unknown activity")
         return self
 
     def _check_in_calendar(self, activity: Activity) -> None:

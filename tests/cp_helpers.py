@@ -61,7 +61,8 @@ def build_model(problem: RecoveryProblem, rules: Iterable[HardRule]) -> Decision
     ctx = build_variables(problem)
     for rule in rules:
         rule.post(ctx)
-        ctx.model.add(ctx.rule_lit[rule.id] == 1)
+        if rule.id in ctx.rule_lit:  # R9 only with exams
+            ctx.model.add(ctx.rule_lit[rule.id] == 1)
     return ctx
 
 

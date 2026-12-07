@@ -389,7 +389,7 @@ class DemoSession:
         self._method_steps(method, planned)
         self._log(
             "Rule validator",
-            f"{label}: all {len(ALL_RULES)} hard rules (R1 to R8) re-checked, 0 violations.",
+            f"{label}: all hard rules (R1 to R{len(ALL_RULES)}) re-checked, 0 violations.",
             "ok",
         )
         self._log(

@@ -97,7 +97,8 @@ def solve(
     ctx = build_variables(problem)
     for rule in ALL_RULES:
         rule.post(ctx)
-        ctx.model.add(ctx.rule_lit[rule.id] == 1)
+        if rule.id in ctx.rule_lit:  # R9 only with exams
+            ctx.model.add(ctx.rule_lit[rule.id] == 1)
     if restrict is not None:
         restrict(ctx)
     if hint is None:

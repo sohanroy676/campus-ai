@@ -29,7 +29,7 @@ def test_only_affected_activities_get_variables() -> None:
         == set(ctx.move_start)
         == {("act1", "gpu"), ("act1", "rack")}
     )
-    assert set(ctx.rule_lit) == set(RuleId)
+    assert set(ctx.rule_lit) == set(RuleId) - {RuleId.R9}  # R9 only with exams
 
 
 def test_candidates_are_every_room_and_every_start_that_fits_the_window() -> None:

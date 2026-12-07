@@ -1,0 +1,65 @@
+# A starting point for an Indian college: the `standard` priorities and fairness, Saturday make-up
+# slots, and exams (ADR 0018, ADR 0019). Copy it and change names and numbers to your campus.
+# Priority weights 1/3/10 are provisional assumptions, not results of officer interviews.
+# Every value only sets weights or limits; the hard rules R1 to R9 always hold.
+schema_version = 1
+name = "india"
+
+[objective]
+notice_bands = [{ within_min = 1440, per_person = 1 }, { within_min = 120, per_person = 2 }]
+same_room_per_person = 0
+fairness_per_person = 1
+fairness_cap = 3
+
+[priority]
+by_kind = { internal_test = 2, sem_end_exam = 2, lab = 1, practical = 1 }
+by_year = { 4 = 1 }
+cancel_weights = [1, 3, 10]
+people_multipliers = [1, 2, 3]
+overrides = []
+
+[fallback]
+makeup_kinds = ["lecture", "tutorial", "internal_test"]
+makeup_days = 2
+makeup_per_person = 2
+online_kinds = []
+online_per_person = 4
+
+[calendar]
+# Monday to Friday teaching, Saturday for make-up slots only.
+days = [0, 1, 2, 3, 4]
+makeup_only_days = [5]
+day_start_min = 480
+day_end_min = 1080
+slot_minutes = 30
+
+[exams]
+# Internal tests are set by the campus; semester-end exams by the university, which fixes their
+# time ("who controls it"): the campus may change only the hall.
+time_fixed_types = ["university"]
+max_per_cohort_day = 1
+# invigilators_available = 12   # staff for exams at any one time; unset = no limit
+
+[exams.kinds]
+internal_test = { exam_type = "internal", seats_per_student = 1, students_per_invigilator = 40 }
+sem_end_exam = { exam_type = "university", seats_per_student = 2, students_per_invigilator = 30 }
+
+[approval]
+# Any change to an exam needs the officer's sign-off.
+exam_changes = true
+enabled = ["cancellation", "people_moved", "cross_building", "late_change", "safety_hold"]
+max_people_moved = 100
+late_change_min = 30
+
+[notifications]
+digest_min = 60
+escalate_after_min = 30
+
+[notifications.routes]
+disruption = { roles = ["officer", "facilities"], severity = "warning" }
+plan_pending = { roles = ["officer"], severity = "warning" }
+plan_applied = { roles = ["officer"], severity = "info" }
+plan_rejected = { roles = ["officer"], severity = "info" }
+plan_stale = { roles = ["officer"], severity = "info" }
+class_changed = { roles = ["people"], severity = "info" }
+escalation = { roles = ["department_head", "officer"], severity = "critical" }

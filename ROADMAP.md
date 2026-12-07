@@ -33,8 +33,9 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Built: `[calendar]` (teaching days, hours, slot length, make-up-only days such as Saturday); CSV, iCal and ITC 2019 import with data-quality checks that reuse the rule validator; synthetic equipment for ITC. Not built: the Southampton room mix (needs the published data, unreachable from the cloud session); the ITC loader is tested on a hand-made instance only.
 - Original scope: teaching days, hours and slot length from config (v1.0 stays Monday to Friday, 30 minutes); ITC 2019 loader with synthetic equipment; Southampton room mix; CSV and iCal import with data-quality checks.
 
-## Phase 4: exams (3 to 5 weeks)
-- Exams as movable classes with seating, invigilators, same-day limits, strict approval; "who controls it" per exam type (university exams locked by default).
+## Phase 4: exams (DONE 2026-12-07, ADR 0019, `docs/phase4.md`)
+- Built: `[exams]` (kinds that are exams, alternate seating, invigilators per students), rule R9 (same-day limit, invigilator capacity), time-fixed university exams (hall may change, time may not), never online, `exam_change` approval trigger, `india` preset.
+- Original scope: Exams as movable classes with seating, invigilators, same-day limits, strict approval; "who controls it" per exam type (university exams locked by default).
 
 ## Phase 5: energy (4 to 6 weeks)
 - HVAC zones, selectable target (cost, carbon, peak), conditioning lead time, waste view; week-wide room reassignment with times fixed (ADR 0014). Simulated estimates only.

@@ -10,9 +10,9 @@ from smartcampus.rules.validator import PlanInvalidError, assert_valid, validate
 TUE_10 = at(1, 10)
 
 
-def test_registry_lists_the_eight_rules_in_order() -> None:
+def test_registry_lists_the_nine_rules_in_order() -> None:
     assert [r.id for r in ALL_RULES] == list(RuleId)
-    assert [r.id.value for r in ALL_RULES] == [f"R{i}" for i in range(1, 9)]
+    assert [r.id.value for r in ALL_RULES] == [f"R{i}" for i in range(1, 10)]
     assert set(RULES_BY_ID) == set(RuleId)
 
 

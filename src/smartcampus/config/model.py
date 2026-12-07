@@ -19,6 +19,8 @@ from smartcampus.domain.problem import (
     MAX_CANCEL_WEIGHT,
     MAX_PEOPLE_MULTIPLIER,
     PRIORITY_TIERS,
+    ExamInfo,
+    ExamOptions,
     FallbackOptions,
     ObjectiveOptions,
     RecoveryProblem,
@@ -27,7 +29,7 @@ from smartcampus.domain.problem import (
 from smartcampus.domain.time import Calendar
 
 MAX_CONFIG_BYTES = 200_000
-PRESETS = ("v1.0", "standard")
+PRESETS = ("v1.0", "standard", "india")
 
 type TriggerName = Literal[
     "cancellation", "people_moved", "cross_building", "late_change", "safety_hold"
@@ -67,6 +69,8 @@ class ApprovalPolicy(FrozenModel):
     enabled: frozenset[TriggerName] = frozenset(TRIGGER_NAMES)
     max_people_moved: int = Field(default=100, ge=0)
     late_change_min: int = Field(default=30, ge=0)
+    # Strict approval for exams (ADR 0019): any moved, cancelled or online exam needs sign-off.
+    exam_changes: bool = True
 
 
 class Route(FrozenModel):
@@ -190,6 +194,48 @@ class PriorityPolicy(FrozenModel):
         return out
 
 
+class ExamKind(FrozenModel):
+    """Exam settings for one kind of class (`Activity.kind`), e.g. `internal_test`."""
+
+    exam_type: str = Field(default="internal", min_length=1, max_length=40)
+    seats_per_student: int = Field(default=1, ge=1, le=3)  # 2 = alternate seating
+    students_per_invigilator: int = Field(default=30, ge=1)
+
+
+class ExamPolicy(FrozenModel):
+    """Exams as movable classes (Phase 4, ADR 0019). Empty `kinds`: no class is an exam.
+
+    "Who controls it": exams of a type in `time_fixed_types` keep their time (the campus may change
+    only the room); by default university exams.
+    """
+
+    kinds: dict[str, ExamKind] = Field(default_factory=dict)
+    time_fixed_types: frozenset[str] = frozenset({"university"})
+    max_per_cohort_day: int = Field(default=1, ge=1, le=4)
+    invigilators_available: int | None = Field(default=None, ge=0)
+
+    def options_for(self, problem: RecoveryProblem) -> ExamOptions | None:
+        classes = {}
+        for activity in problem.activities:
+            kind = self.kinds.get(activity.kind) if activity.kind is not None else None
+            if kind is None:
+                continue
+            size = problem.cohort(activity.cohort_id).size
+            classes[activity.id] = ExamInfo(
+                exam_type=kind.exam_type,
+                seats_per_student=kind.seats_per_student,
+                invigilators=-(-size // kind.students_per_invigilator),
+                time_fixed=kind.exam_type in self.time_fixed_types,
+            )
+        if not classes:
+            return None
+        return ExamOptions(
+            classes=classes,
+            max_per_cohort_day=self.max_per_cohort_day,
+            invigilators_available=self.invigilators_available,
+        )
+
+
 class CampusConfig(FrozenModel):
     schema_version: Literal[1] = 1
     name: str = Field(min_length=1, max_length=80)
@@ -197,6 +243,7 @@ class CampusConfig(FrozenModel):
     priority: PriorityPolicy = PriorityPolicy()
     fallback: FallbackOptions = FallbackOptions()  # ladder steps 2 and 3, off by default
     calendar: Calendar = Calendar()  # teaching days, hours, slots (ADR 0018); default = v1.0
+    exams: ExamPolicy = ExamPolicy()  # exams as movable classes (ADR 0019); none by default
     approval: ApprovalPolicy = ApprovalPolicy()
     notifications: NotificationPolicy = NotificationPolicy()
 
@@ -224,6 +271,8 @@ _ADDED_LATER: dict[tuple[str, ...], Any] = {
     ("priority",): PriorityPolicy().model_dump(mode="json"),
     ("fallback",): FallbackOptions().model_dump(mode="json"),
     ("calendar",): Calendar().model_dump(mode="json"),
+    ("exams",): ExamPolicy().model_dump(mode="json"),
+    ("approval", "exam_changes"): True,
 }
 
 
@@ -316,15 +365,23 @@ def apply_config(problem: RecoveryProblem, config: CampusConfig) -> RecoveryProb
     options = resolved if resolved.active else None
     fallback = config.fallback if config.fallback.active else None
     calendar = None if config.calendar.is_v1 else config.calendar
+    exams = config.exams.options_for(problem)
     if (
         options == problem.objective
         and fallback == problem.fallback
         and calendar == problem.calendar
+        and exams == problem.exams
     ):
         return problem
     try:
         return RecoveryProblem.model_validate(
-            {**dict(problem), "objective": options, "fallback": fallback, "calendar": calendar}
+            {
+                **dict(problem),
+                "objective": options,
+                "fallback": fallback,
+                "calendar": calendar,
+                "exams": exams,
+            }
         )
     except ValidationError as error:
         first = error.errors()[0]["msg"]
