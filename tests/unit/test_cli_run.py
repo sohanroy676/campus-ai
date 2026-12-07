@@ -37,7 +37,7 @@ def test_the_demo_scenario_runs_end_to_end(method: str, tmp_path: Path) -> None:
     out = result.output
     assert f"Method:     {method}" in out
     assert "ml-lab: AI-Lab-01 Tue 10:00 -> AI-Lab-02" in out
-    assert "Hard rules R1-R8: all satisfied" in out
+    assert "Hard rules R1-R9: all satisfied" in out
     assert "2 event(s)" in out
     assert db.is_file()
 

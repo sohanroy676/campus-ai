@@ -151,7 +151,7 @@ def test_the_summary_names_each_outcome() -> None:
     assert "act1: A1 Tue 10:00 -> " in text
     assert "stays: unchanged (A2 Tue 16:00)" in text
     assert "equipment: 2 x gpu -> act1" in text
-    assert "Hard rules R1-R8: all satisfied" in text
+    assert "Hard rules R1-R9: all satisfied" in text
     assert "Method:     joint" in text and "4 fault(s), 1 hold(s)" in text
 
 
