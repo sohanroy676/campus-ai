@@ -19,7 +19,7 @@ the estimate (`--spread`, default 0.5).
 ## Which rooms are likely to fail?
 
 ```
-smartcampus room-risk SCENARIO docs/examples/maintenance/assets.csv --out with-risk.json
+smartcampus room-risk scenarios/dev/ac-failure.json docs/examples/maintenance/assets.csv --out with-risk.json
 ```
 
 reads an asset register (`id, room, kind, age_years, life_years, faults_90d, days_since_service`)
@@ -30,7 +30,7 @@ rooms when a safer one fits.
 ## When can maintenance happen?
 
 ```
-smartcampus maintain SCENARIO docs/examples/maintenance/jobs.csv --crews 1 --out with-jobs.json
+smartcampus maintain scenarios/dev/ac-failure.json docs/examples/maintenance/jobs.csv --crews 1 --out with-jobs.json
 ```
 
 puts each job (`id, room, minutes, due_day`) into the earliest idle slot of its room, riskiest

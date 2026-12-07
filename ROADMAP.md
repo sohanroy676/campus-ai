@@ -45,6 +45,9 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Built: `smartcampus risk` (lognormal repair times, quantile planning, sampled exposure), degradation model and `room-risk`, risk-aware placement (`risk_per_person`), `maintain` (jobs in idle slots as planned closures). All constants are assumptions until real fault and repair logs exist.
 - Original scope: Recovery over sampled repair times; degradation model, risk-aware placement, maintenance in idle slots.
 
+## Phases 3 to 6 check (DONE 2026-12-07, `docs/results/phases3-6-evaluation-2026-12-07.md`)
+- 75 small v2 instances, 495 runs, all valid. Joint still beats sequential under `standard` (58 / 15 / 2) and `india` (56 / 18 / 1); `india` cuts joint cancellations 69 to 53. Planning on P80 repair times cuts re-hits 1.09 to 0.20 a plan but doubles cancellations. Room reassignment cuts estimated energy cost 8.4% at load 50 and nothing at load 90. All settings provisional until the interviews.
+
 ## Product track (alongside Phases 1 to 3)
 - Sign-in and roles, audit, PostgreSQL and deployment, reliability fallbacks, real web UI, security review, privacy and legal review (India's DPDP Rules, about May 2027).
 - Pilot gate: interviews done, legal review done, `PRE-DEPLOY-CHECKLIST.md` passed; shadow mode for a full semester first (earliest July 2027, more likely January 2028).

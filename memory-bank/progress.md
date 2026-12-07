@@ -150,11 +150,18 @@
   - Plan on 1,125 + 450 of all; joint vs sequential 162 / 57 / 6; joint priority vs flat: high/critical cancellations -58 (critical 10 to 0), normal +84, total +13%. Weights provisional until interviews. `docs/results/v2-evaluation-2026-12-05.md`, `docs/results/v2/`
   - Artifact downloads are blocked by the cloud proxy; results are read from the merge job log with `.github/scripts/bundle.py read`
 
+- Phases 3 to 6 without interviews (PR #24 for Phase 3; later phases stacked on it) - 2026-12-07
+  - Phase 3: `Calendar` (days, Saturday make-up, slot length; None = v1.0), `smartcampus import csv|ical|itc` with a rule-based quality check (ADR 0018, `docs/phase3.md`)
+  - Phase 4: exams (seating in R3, new R9 same-day limit and invigilators, university exams time-fixed, never online, `exam_change` trigger), preset `india` (ADR 0019, `docs/phase4.md`). R9's day limit counts what the timetable as given already holds, so real timetables stay solvable
+  - Phase 6: room risk in stage P, maintenance scheduling, repair-length quantiles and exposure sampling; CLI `risk`, `room-risk`, `maintain` (ADR 0020, `docs/phase6.md`)
+  - Phase 5: HVAC energy estimate per zone and week-wide room reassignment with times fixed; CLI `energy` (ADR 0021, `docs/phase5.md`)
+  - Check on 75 small v2 instances (`scripts/phases_eval.py`, `docs/results/phases3-6-evaluation-2026-12-07.md`): india preset cuts joint cancellations 69 to 53; P80 planning cuts re-hits 1.09 to 0.20 but doubles cancellations; energy reassignment cuts estimated cost 8.4% at load 50, about 0 at load 90
+
 ## In progress
 
 - Nothing running.
 
 ## Next
 
-- Officer and facilities interviews: kit in `docs/interviews/` (README session plans, `plan-review-pack.md` from `scripts/make_review_pack.py`, `feedback-template.md`). Phases 3 to 6 wait for their re-ranking.
-- ITC 2019 loader when the data files exist.
+- Officer and facilities interviews when the user can (kit in `docs/interviews/`); they should confirm or change the provisional weights and the Phase 3 to 6 settings.
+- Run the ITC 2019 loader on the real files (the site is blocked from the cloud session; tested on hand-made XML).
