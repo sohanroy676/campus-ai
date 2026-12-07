@@ -127,3 +127,8 @@ All methods plan the same movable classes under the same hard rules (section 3) 
 - Sensitivity on every instance both methods were run on: a method without a plan is scored as the cancel-everything plan and counts as a loss against a method with a plan; two methods without a plan tie.
 - A method without a plan is reported as a solver limit.
 - Shards: the evaluation runs as one GitHub Actions job per seed (`.github/workflows/eval.yml`, started by pushing `.github/eval/current.json` to a `bench/*` branch). `smartcampus merge <shards> --out <dir> --methods all --expect 2025` builds one `results.jsonl`, `report.md` and `merge.json`: one commit, one set of library versions, each instance whole from the latest attempt that completed it. The report adds runs and median wall time per CPU model (ADR 0012).
+
+## 11. Energy (advice only, Phase 5, ADR 0021)
+- Not part of the recovery objective. `[energy]` describes HVAC zones (rooms, kW, lead time), a tariff and carbon intensity by hour, and a target (cost, carbon or peak).
+- A zone is conditioned from its lead time before a run of classes to the run's end; gaps up to the lead time stay conditioned. Waste = conditioned time without a class.
+- Week-wide reassignment keeps every class's time and moves whole conditioning runs into rooms of other zones when every hard rule still holds and the target falls, up to `max_moves` classes. Estimates only; no savings claims without meter data.

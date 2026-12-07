@@ -27,6 +27,7 @@ from smartcampus.domain.problem import (
     check_tier_weights,
 )
 from smartcampus.domain.time import Calendar
+from smartcampus.energy.model import EnergyPolicy
 
 MAX_CONFIG_BYTES = 200_000
 PRESETS = ("v1.0", "standard", "india")
@@ -244,6 +245,7 @@ class CampusConfig(FrozenModel):
     fallback: FallbackOptions = FallbackOptions()  # ladder steps 2 and 3, off by default
     calendar: Calendar = Calendar()  # teaching days, hours, slots (ADR 0018); default = v1.0
     exams: ExamPolicy = ExamPolicy()  # exams as movable classes (ADR 0019); none by default
+    energy: EnergyPolicy = EnergyPolicy()  # HVAC zones, tariff, target (ADR 0021); off by default
     approval: ApprovalPolicy = ApprovalPolicy()
     notifications: NotificationPolicy = NotificationPolicy()
 
@@ -273,6 +275,7 @@ _ADDED_LATER: dict[tuple[str, ...], Any] = {
     ("fallback",): FallbackOptions().model_dump(mode="json"),
     ("calendar",): Calendar().model_dump(mode="json"),
     ("exams",): ExamPolicy().model_dump(mode="json"),
+    ("energy",): EnergyPolicy().model_dump(mode="json"),
     ("approval", "exam_changes"): True,
 }
 

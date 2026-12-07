@@ -1,15 +1,19 @@
-"""Phase 6 commands (ADR 0020): `risk` (uncertain repair times), `room-risk` (degradation
-model) and `maintain` (maintenance in idle slots)."""
+"""Phase 5 and 6 commands: `risk` (uncertain repair times), `room-risk` (degradation model),
+`maintain` (maintenance in idle slots), ADR 0020; `energy` (estimates, waste, reassignment),
+ADR 0021."""
 
 from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 
 from smartcampus.config.model import ConfigError, apply_config, load_config
 from smartcampus.coordinator.run import Method, plan_with_method
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.domain.time import format_minute
+from smartcampus.energy.model import EnergyEstimate, EnergyPolicy
+from smartcampus.energy.reassign import ReassignError, reassign_rooms, timetable_estimate
 from smartcampus.generator.scenario import ScenarioError, load_scenario, save_scenario
 from smartcampus.maintenance.degradation import AssetError, read_assets, room_risk, with_risk
 from smartcampus.maintenance.schedule import JobError, read_jobs, schedule_maintenance
@@ -120,3 +124,61 @@ def maintain(
         typer.echo(f"Scenario: {out}")
     if plan.unscheduled:
         raise typer.Exit(code=1)
+
+
+@ops.command()
+def energy(
+    scenario: Annotated[Path, typer.Argument(help="Scenario JSON file (the week's timetable).")],
+    config: Annotated[str, typer.Option(help="Campus configuration with an [energy] section.")],
+    target: Annotated[
+        str | None, typer.Option(help="Override the target: cost, carbon or peak.")
+    ] = None,
+    reassign: Annotated[
+        bool, typer.Option(help="Also propose a room reassignment with times fixed.")
+    ] = False,
+) -> None:
+    """Estimate the week's HVAC energy, show the waste per zone, and optionally propose moving
+    classes (same times) so wasteful zones can stay off. Simulated estimates only.
+
+    Exit codes: 0 done; 2 bad input or no [energy] zones.
+    """
+    problem = _load(scenario, None, "energy")
+    try:
+        policy = load_config(config).energy
+        if target is not None:
+            policy = EnergyPolicy.model_validate({**policy.model_dump(), "target": target})
+    except (ConfigError, ValidationError) as error:
+        typer.echo(f"smartcampus energy: {error}", err=True)
+        raise typer.Exit(code=2) from error
+    if not policy.active:
+        typer.echo("smartcampus energy: the configuration has no [energy] zones", err=True)
+        raise typer.Exit(code=2)
+    week = timetable_estimate(policy, problem)
+    typer.echo("Estimate (configured loads, not metered):")
+    typer.echo(_format_estimate(week))
+    typer.echo("zone             conditioned  occupied  waste (h)")
+    for use in week.zones:
+        typer.echo(
+            f"{use.zone:<16} {use.conditioned_min / 60:>11.1f}  {use.occupied_min / 60:>8.1f}  "
+            f"{use.waste_min / 60:>9.1f}"
+        )
+    if not reassign:
+        return
+    try:
+        result = reassign_rooms(problem, policy)
+    except ReassignError as error:
+        typer.echo(f"smartcampus energy: {error}", err=True)
+        raise typer.Exit(code=2) from error
+    typer.echo(f"Reassignment for target {policy.target} (times fixed, rule-checked):")
+    for activity_id, old, new in result.moved:
+        typer.echo(f"  {activity_id}: {old} -> {new}")
+    if not result.moved:
+        typer.echo("  no change lowers the target")
+    typer.echo("After:")
+    typer.echo(_format_estimate(result.after))
+
+
+def _format_estimate(e: EnergyEstimate) -> str:
+    return (
+        f"  {e.kwh:.1f} kWh, cost {e.cost:.2f}, {e.carbon_kg:.1f} kg CO2, peak {e.peak_kw:.1f} kW"
+    )

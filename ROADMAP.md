@@ -37,8 +37,9 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Built: `[exams]` (kinds that are exams, alternate seating, invigilators per students), rule R9 (same-day limit, invigilator capacity), time-fixed university exams (hall may change, time may not), never online, `exam_change` approval trigger, `india` preset.
 - Original scope: Exams as movable classes with seating, invigilators, same-day limits, strict approval; "who controls it" per exam type (university exams locked by default).
 
-## Phase 5: energy (4 to 6 weeks)
-- HVAC zones, selectable target (cost, carbon, peak), conditioning lead time, waste view; week-wide room reassignment with times fixed (ADR 0014). Simulated estimates only.
+## Phase 5: energy (DONE 2026-12-07, ADR 0021, `docs/phase5.md`)
+- Built: `[energy]` (zones, kW, lead time, tariff and carbon by hour, target cost/carbon/peak), `smartcampus energy` (estimate, waste per zone) and `--reassign` (week-wide room reassignment with times fixed, rule-checked, move cap). Estimates from configured loads only; no savings claims.
+- Original scope: HVAC zones, selectable target (cost, carbon, peak), conditioning lead time, waste view; week-wide room reassignment with times fixed (ADR 0014). Simulated estimates only.
 
 ## Phase 6: uncertainty and maintenance (DONE 2026-12-07, ADR 0020, `docs/phase6.md`)
 - Built: `smartcampus risk` (lognormal repair times, quantile planning, sampled exposure), degradation model and `room-risk`, risk-aware placement (`risk_per_person`), `maintain` (jobs in idle slots as planned closures). All constants are assumptions until real fault and repair logs exist.
