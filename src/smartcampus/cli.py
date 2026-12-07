@@ -1,5 +1,6 @@
-"""Typer entry point: generate, run, cascade, compare, demo, eval, merge, and the officer
-commands (incident, event, replan, approve, reject, whatif, inbox, config) from `officer_cli`."""
+"""Typer entry point: generate, run, cascade, compare, demo, eval, merge, the officer commands
+(incident, event, replan, approve, reject, whatif, inbox, config) from `officer_cli`, and
+`import csv|ical|itc` from `import_cli`."""
 
 from pathlib import Path
 from typing import Annotated
@@ -15,6 +16,7 @@ from smartcampus.eval.merge import MERGE_FILE, MergeError, merge, merge_summary
 from smartcampus.eval.report import format_report
 from smartcampus.generator.scenario import ScenarioError, load_scenario, save_scenario
 from smartcampus.generator.synth import GeneratorError, generate_scenario
+from smartcampus.import_cli import importer
 from smartcampus.officer_cli import officer
 from smartcampus.reporting.summary import format_cascade, format_summary, write_report
 from smartcampus.rules.validator import PlanInvalidError
@@ -24,6 +26,7 @@ from smartcampus.solver.solve import InfeasibleInputError, NoSolutionError
 
 app = typer.Typer(help="Campus disruption recovery: generate, run, compare and evaluate scenarios.")
 app.add_typer(officer)
+app.add_typer(importer, name="import")
 
 
 @app.command()

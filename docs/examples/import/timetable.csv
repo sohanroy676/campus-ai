@@ -1,0 +1,9 @@
+id,cohort,faculty,day,start,end,room,kind,room_types,equipment
+dsa-mon-2a,cse-2a,f-rao,Mon,09:00,10:00,LH-102,lecture,lecture,
+dsa-mon-2b,cse-2b,f-rao,Mon,10:00,11:00,LH-102,lecture,lecture,
+os-lab-tue-2a,cse-2a,f-iyer;f-khan,Tue,10:00,12:00,CL-1,lab,computer_lab,workstation:60
+os-lab-tue-2b,cse-2b,f-iyer,Tue,14:00,16:00,CL-1,lab,computer_lab,workstation:55
+dsp-lab-wed-3,ece-3,f-menon,Wed,09:00,11:00,EL-1,lab,electronics_lab,oscilloscope:10
+ml-thu-4,cse-4,f-das,Thu,11:00,12:30,SR-201,lecture,seminar;lecture,
+test-fri-4,cse-4,f-das,Fri,09:00,10:00,LH-101,internal_test,lecture,
+tut-fri-2a,cse-2a,f-rao,Fri,15:00,16:00,LH-102,tutorial,lecture;seminar,

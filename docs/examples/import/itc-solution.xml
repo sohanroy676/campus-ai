@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<solution name="tiny-example" runtime="1" cores="1" technique="by hand" author="example" institution="example" country="example">
+  <class id="1" days="1010000" start="108" weeks="11" room="1">
+    <student id="1"/><student id="2"/><student id="3"/>
+  </class>
+  <class id="2" days="0000100" start="168" weeks="10" room="2"/>
+  <class id="3" days="0100000" start="114" weeks="01" room="3"/>
+</solution>

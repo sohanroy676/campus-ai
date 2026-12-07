@@ -24,12 +24,14 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Fallback ladder: in-person re-plan, make-up slot, online (only online-capable class types, off by default), cancel.
 - Generator v2: priorities, power cuts, heat-driven AC faults, Saturday make-up slots. All five methods use the same objective.
 
-## Officer and facilities interviews (about March to April 2027)
+## Officer and facilities interviews (postponed indefinitely, 2026-12-07)
 - Review of 5 plans; re-rank Phases 3 to 6 from the findings. The pilot is gated on this.
 - Kit ready (2026-12-04): `docs/interviews/` (session plans, the 5-plan review pack, feedback template). Needs people to run it.
+- The user cannot run interviews for a long time and asked to finish the project without them (2026-12-07). Claude ranked the phases: 3 (calendar and data, needed by every later phase), 4 (exams), 6 (uncertainty and maintenance), 5 (energy, simulated estimates only). Priority weights 1/3/10 stay provisional: they are assumptions, not interview results.
 
-## Phase 3: configurable calendar and real data (6 to 9 weeks)
-- Teaching days, hours and slot length from config (v1.0 stays Monday to Friday, 30 minutes); ITC 2019 loader with synthetic equipment; Southampton room mix; CSV and iCal import with data-quality checks.
+## Phase 3: configurable calendar and real data (DONE 2026-12-07, ADR 0018, `docs/phase3.md`)
+- Built: `[calendar]` (teaching days, hours, slot length, make-up-only days such as Saturday); CSV, iCal and ITC 2019 import with data-quality checks that reuse the rule validator; synthetic equipment for ITC. Not built: the Southampton room mix (needs the published data, unreachable from the cloud session); the ITC loader is tested on a hand-made instance only.
+- Original scope: teaching days, hours and slot length from config (v1.0 stays Monday to Friday, 30 minutes); ITC 2019 loader with synthetic equipment; Southampton room mix; CSV and iCal import with data-quality checks.
 
 ## Phase 4: exams (3 to 5 weeks)
 - Exams as movable classes with seating, invigilators, same-day limits, strict approval; "who controls it" per exam type (university exams locked by default).

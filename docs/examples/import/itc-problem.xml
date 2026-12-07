@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A tiny instance in the ITC 2019 format (https://www.itc2019.org/format), made by hand. -->
+<problem name="tiny-example" nrDays="7" slotsPerDay="288" nrWeeks="2">
+  <optimization time="2" room="1" distribution="1" student="2"/>
+  <rooms>
+    <room id="1" capacity="50">
+      <travel room="3" value="2"/>
+    </room>
+    <room id="2" capacity="30"/>
+    <room id="3" capacity="80"/>
+  </rooms>
+  <courses>
+    <course id="1">
+      <config id="1">
+        <subpart id="1">
+          <class id="1" limit="40">
+            <room id="1" penalty="0"/>
+            <room id="3" penalty="2"/>
+            <time days="1010000" start="108" length="22" weeks="11" penalty="0"/>
+            <time days="0101000" start="108" length="22" weeks="11" penalty="1"/>
+          </class>
+          <class id="2" limit="25">
+            <room id="2" penalty="0"/>
+            <time days="0000100" start="168" length="10" weeks="10" penalty="0"/>
+          </class>
+          <class id="3" limit="60">
+            <room id="3" penalty="0"/>
+            <time days="0100000" start="114" length="24" weeks="01" penalty="0"/>
+          </class>
+        </subpart>
+      </config>
+    </course>
+  </courses>
+</problem>
