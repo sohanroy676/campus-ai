@@ -82,6 +82,9 @@ class ObjectiveOptions(FrozenModel):
     priority_tiers: dict[str, int] = Field(default_factory=dict)
     cancel_weights: tuple[int, ...] = (1, 1, 1)
     people_multipliers: tuple[int, ...] = (1, 1, 1)
+    # Risk-aware placement (Phase 6, ADR 0020): a changed class placed in a room with failure
+    # risk r percent costs people x risk_per_person x r / 10 extra (rounded down) in stage P.
+    risk_per_person: int = Field(default=0, ge=0, le=10)
 
     @field_validator("priority_tiers")
     @classmethod
@@ -106,6 +109,7 @@ class ObjectiveOptions(FrozenModel):
             any(b.per_person for b in self.notice_bands)
             or self.same_room_per_person > 0
             or self.fairness_per_person > 0
+            or self.risk_per_person > 0
             or self.priority_active
         )
 

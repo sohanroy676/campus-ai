@@ -268,6 +268,7 @@ _ADDED_LATER: dict[tuple[str, ...], Any] = {
     ("objective", "priority_tiers"): {},
     ("objective", "cancel_weights"): [1, 1, 1],
     ("objective", "people_multipliers"): [1, 1, 1],
+    ("objective", "risk_per_person"): 0,
     ("priority",): PriorityPolicy().model_dump(mode="json"),
     ("fallback",): FallbackOptions().model_dump(mode="json"),
     ("calendar",): Calendar().model_dump(mode="json"),

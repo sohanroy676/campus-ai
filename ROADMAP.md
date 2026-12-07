@@ -40,8 +40,9 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 ## Phase 5: energy (4 to 6 weeks)
 - HVAC zones, selectable target (cost, carbon, peak), conditioning lead time, waste view; week-wide room reassignment with times fixed (ADR 0014). Simulated estimates only.
 
-## Phase 6: uncertainty and maintenance (4 to 8 weeks)
-- Recovery over sampled repair times; degradation model, risk-aware placement, maintenance in idle slots.
+## Phase 6: uncertainty and maintenance (DONE 2026-12-07, ADR 0020, `docs/phase6.md`)
+- Built: `smartcampus risk` (lognormal repair times, quantile planning, sampled exposure), degradation model and `room-risk`, risk-aware placement (`risk_per_person`), `maintain` (jobs in idle slots as planned closures). All constants are assumptions until real fault and repair logs exist.
+- Original scope: Recovery over sampled repair times; degradation model, risk-aware placement, maintenance in idle slots.
 
 ## Product track (alongside Phases 1 to 3)
 - Sign-in and roles, audit, PostgreSQL and deployment, reliability fallbacks, real web UI, security review, privacy and legal review (India's DPDP Rules, about May 2027).

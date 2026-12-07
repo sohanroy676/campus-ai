@@ -10,6 +10,9 @@ notice_bands = [{ within_min = 1440, per_person = 1 }, { within_min = 120, per_p
 same_room_per_person = 0
 fairness_per_person = 1
 fairness_cap = 3
+# Risk-aware placement (ADR 0020): a moved class avoids rooms the degradation model marks risky
+# (`smartcampus room-risk`); no effect until rooms carry a risk.
+risk_per_person = 1
 
 [priority]
 by_kind = { internal_test = 2, sem_end_exam = 2, lab = 1, practical = 1 }

@@ -32,6 +32,9 @@ class Room(FrozenModel):
     type: str
     capacity: int = Field(gt=0)
     step_free: bool
+    # Chance in percent that the room fails (AC, power, ...) in the coming week, from the
+    # degradation model (Phase 6, ADR 0020). None = unknown, treated as 0 (v1.0, v2).
+    risk: int | None = Field(default=None, ge=0, le=100)
 
 
 class EquipmentPool(FrozenModel):

@@ -405,11 +405,24 @@ def phase1_problems(draw: st.DrawFn, *, all_movable: bool = False) -> RecoveryPr
             "people_multipliers": multipliers,
             "fairness_per_person": draw(st.integers(0, 2)),
             "fairness_cap": draw(st.integers(1, 3)),
+            "risk_per_person": draw(st.integers(0, 3)),
         }
     )
     cohort_ids = [c.id for c in base.cohorts]
     history = draw(st.dictionaries(st.sampled_from(cohort_ids), st.integers(0, 4)))
-    return evolve(base, loans=draw(loans(base)), objective=options, prior_moves_this_term=history)
+    risky = evolve(
+        base.campus,
+        rooms=tuple(
+            evolve(r, risk=draw(st.none() | st.integers(0, 100))) for r in base.campus.rooms
+        ),
+    )
+    return evolve(
+        base,
+        campus=risky,
+        loans=draw(loans(base)),
+        objective=options,
+        prior_moves_this_term=history,
+    )
 
 
 KINDS = ("lecture", "tutorial", "lab")

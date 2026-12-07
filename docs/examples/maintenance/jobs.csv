@@ -1,0 +1,4 @@
+id,room,minutes,due_day
+service-ac-lab01,AI-Lab-01,90,4
+service-ac-b1,Lec-B1,60,3
+lamp-a1,Lec-A1,30,2
