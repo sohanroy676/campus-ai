@@ -20,7 +20,7 @@ from collections import Counter
 from smartcampus.domain.entities import Activity, EquipmentLoan
 from smartcampus.domain.plan import EquipmentMove
 from smartcampus.domain.problem import RecoveryProblem
-from smartcampus.domain.time import Interval, day_of, end_of_teaching_day
+from smartcampus.domain.time import Interval, day_of
 from smartcampus.impact.derive import derive_recovery
 from smartcampus.rules._shared import lent_until
 from smartcampus.sim.state import SimState
@@ -104,7 +104,7 @@ def replan_problem(base: RecoveryProblem, state: SimState) -> RecoveryProblem:
         start=min(derived.window.start, *(a.start_min for a in spans)),
         end=max(
             derived.window.end,
-            *(end_of_teaching_day(day_of(a.start_min + a.duration_min - 1)) for a in spans),
+            *(derived.cal.end_of_day(day_of(a.start_min + a.duration_min - 1)) for a in spans),
         ),
     )
     return RecoveryProblem.model_validate(

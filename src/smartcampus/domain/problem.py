@@ -16,7 +16,7 @@ from smartcampus.domain.entities import (
     Fault,
     SafetyHold,
 )
-from smartcampus.domain.time import Interval
+from smartcampus.domain.time import V1_CALENDAR, Calendar, Interval
 
 
 class Provenance(FrozenModel):
@@ -173,6 +173,7 @@ class RecoveryProblem(FrozenModel):
     provenance: Provenance | None = None  # set by the generator; hand-made scenarios leave it out
     objective: ObjectiveOptions | None = None  # None: the v1.0 objective (no optional terms)
     fallback: FallbackOptions | None = None  # None: no make-up slots and no online (v1.0)
+    calendar: Calendar | None = None  # None: Monday to Friday, 08:00 to 18:00, 30 minutes (v1.0)
 
     @model_validator(mode="after")
     def _check_references(self) -> Self:
@@ -197,6 +198,7 @@ class RecoveryProblem(FrozenModel):
                 raise ValueError(f"activity {activity.id} has unknown faculty")
             if activity.room_id not in room_ids:
                 raise ValueError(f"activity {activity.id} is in unknown room {activity.room_id}")
+            self._check_in_calendar(activity)
         if any(f.room_id not in room_ids for f in self.faults):
             raise ValueError("fault in unknown room")
         for hold in self.holds:
@@ -212,6 +214,22 @@ class RecoveryProblem(FrozenModel):
         ):
             raise ValueError("priority_tiers names an unknown activity")
         return self
+
+    def _check_in_calendar(self, activity: Activity) -> None:
+        cal = self.cal
+        if activity.slot_length != cal.slot_minutes:
+            raise ValueError(
+                f"activity {activity.id} uses {activity.slot_length}-minute slots, "
+                f"the calendar {cal.slot_minutes}-minute ones"
+            )
+        span = Interval(start=activity.start_min, end=activity.start_min + activity.duration_min)
+        if not cal.is_slot_start(activity.start_min) or not cal.inside_day(span):
+            raise ValueError(f"activity {activity.id} is not slot-aligned inside a teaching day")
+
+    @property
+    def cal(self) -> Calendar:
+        """The campus calendar; the v1.0 one when the problem sets none."""
+        return V1_CALENDAR if self.calendar is None else self.calendar
 
     @cached_property
     def _activities_by_id(self) -> dict[str, Activity]:

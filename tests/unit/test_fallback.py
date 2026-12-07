@@ -15,7 +15,7 @@ from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import FallbackOptions, RecoveryProblem
 from smartcampus.domain.time import Interval
 from smartcampus.eval.metrics import makeup_classes, plan_fingerprint
-from smartcampus.rules._shared import makeup_span, online_eligible, valid_starts
+from smartcampus.rules._shared import makeup_days, online_eligible, valid_starts
 from smartcampus.rules.base import RuleId
 from smartcampus.rules.validator import validate
 from smartcampus.solver.objective import evaluate, online_cost, people_cost
@@ -61,17 +61,17 @@ def test_a_class_that_needs_equipment_cannot_go_online() -> None:
 
 
 def test_make_up_days_follow_the_window_and_stop_on_friday() -> None:
-    assert makeup_span(all_rooms_closed(None)) is None
-    assert makeup_span(all_rooms_closed(MAKEUP)) == Interval(start=at(2, 8), end=at(2, 18))
+    assert makeup_days(all_rooms_closed(None)) == ()
+    assert makeup_days(all_rooms_closed(MAKEUP)) == (2,)
     three = all_rooms_closed(FallbackOptions(makeup_kinds=frozenset({"x"}), makeup_days=4))
-    assert makeup_span(three) == Interval(start=at(2, 8), end=at(4, 18))  # Wed to Fri
+    assert makeup_days(three) == (2, 3, 4)  # Wed to Fri
     friday = make_problem(
         activities=(make_activity(start_min=at(4, 10)),),
         window=Interval(start=at(4, 8), end=at(4, 18)),
         plan_time_min=at(4, 8),
         fallback=MAKEUP,
     )
-    assert makeup_span(friday) is None
+    assert makeup_days(friday) == ()
 
 
 def test_only_eligible_kinds_get_make_up_starts() -> None:

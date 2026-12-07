@@ -27,7 +27,7 @@ from smartcampus.domain.problem import (
     ObjectiveOptions,
     RecoveryProblem,
 )
-from smartcampus.domain.time import Interval
+from smartcampus.domain.time import Calendar, Interval
 from smartcampus.rules._shared import move_minutes, valid_starts
 
 TUE = 1
@@ -443,3 +443,18 @@ def plans_with_online(
             moves=tuple(m for m in plan.moves if m.activity_id not in online),
         )
     return plan.model_copy(update={"online": online})
+
+
+# Calendars whose teaching days hold Tuesday (where `problems()` puts its classes), with make-up
+# days that skip the rest of the week or add Saturday (Phase 3, ADR 0018).
+CALENDARS = (
+    Calendar(makeup_only_days=(5,)),
+    Calendar(days=(0, 1), makeup_only_days=(5,)),
+    Calendar(days=(1, 3), makeup_only_days=(4, 5)),
+)
+
+
+@st.composite
+def calendar_problems(draw: st.DrawFn) -> RecoveryProblem:
+    """`fallback_problems()` under a calendar other than v1.0's."""
+    return evolve(draw(fallback_problems()), calendar=draw(st.sampled_from(CALENDARS)))

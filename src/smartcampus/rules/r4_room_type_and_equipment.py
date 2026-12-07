@@ -14,7 +14,6 @@ from ortools.sat.python import cp_model
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.rules._shared import (
-    WEEK_END_MIN,
     Placement,
     contention_capacity,
     counts_as_moved_in,
@@ -26,6 +25,7 @@ from smartcampus.rules._shared import (
     plan_placements,
     remaining_equipment_need,
     return_minutes,
+    week_end_min,
 )
 from smartcampus.rules.base import RuleId, Violation
 from smartcampus.rules.variables import DecisionVars
@@ -185,7 +185,7 @@ def _post_contention(ctx: DecisionVars) -> None:
     model, problem = ctx.model, ctx.problem
     lit = ctx.rule_lit[RuleId.R4]
     longest = max((move_minutes(p, p.units) for p in problem.campus.pools), default=0)
-    horizon = WEEK_END_MIN + longest
+    horizon = week_end_min(problem) + longest
     for (room_id, eq_type), stock in contention_capacity(problem).items():
         intervals = []
         demands: list[cp_model.LinearExprT] = []

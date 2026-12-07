@@ -13,22 +13,11 @@ from ortools.sat.python import cp_model
 from smartcampus.domain.entities import Activity, EquipmentPool, Room
 from smartcampus.domain.plan import EquipmentMove, Plan
 from smartcampus.domain.problem import RecoveryProblem
-from smartcampus.domain.time import (
-    DAYS,
-    MINUTES_PER_DAY,
-    SLOTS_PER_WEEK,
-    Interval,
-    day_of,
-    day_start,
-    end_of_teaching_day,
-    inside_teaching_day,
-    minute_to_slot,
-    slot_to_minute,
-)
+from smartcampus.domain.time import V1_CALENDAR, Interval, day_of
 
 SETUP_BUFFER_MIN = 15
 MAX_BACK_TO_BACK_TRAVEL_MIN = 10
-WEEK_END_MIN = DAYS * MINUTES_PER_DAY
+WEEK_END_MIN = V1_CALENDAR.week_end_min  # v1.0 calendar; rules use `week_end_min(problem)`
 
 
 @dataclass(frozen=True)
@@ -46,7 +35,9 @@ class Placement:
 
     @cached_property
     def slots(self) -> range:
-        first = minute_to_slot(self.start)
+        """Slot keys the placement covers. Starts lie on a slot grid that divides the day, so
+        `minute // slot length` numbers the slots of the week without gaps or overlaps."""
+        first = self.start // self.activity.slot_length
         return range(first, first + self.activity.duration_slots)
 
 
@@ -70,33 +61,36 @@ def online_eligible(problem: RecoveryProblem, activity: Activity) -> bool:
     )
 
 
-def makeup_span(problem: RecoveryProblem) -> Interval | None:
-    """The make-up days: whole teaching days after the window's last day, up to Friday."""
+def week_end_min(problem: RecoveryProblem) -> int:
+    """Moves and classes end by midnight after the calendar's last open day."""
+    return problem.cal.week_end_min
+
+
+def makeup_days(problem: RecoveryProblem) -> tuple[int, ...]:
+    """The make-up days: the next `makeup_days` open days after the window's last day, within
+    the week. Open days include the calendar's make-up-only days (e.g. Saturday)."""
     fallback = problem.fallback
     if fallback is None:
-        return None
-    first = day_of(problem.window.end - 1) + 1
-    last = min(first + fallback.makeup_days - 1, DAYS - 1)
-    if first > last:
-        return None
-    return Interval(start=day_start(first), end=end_of_teaching_day(last))
+        return ()
+    return problem.cal.days_after(day_of(problem.window.end - 1), fallback.makeup_days)
 
 
 def valid_starts(problem: RecoveryProblem, activity: Activity) -> list[int]:
-    """Slot-aligned starts at which `activity` fits inside one teaching day and inside the window,
-    or inside the make-up days if it may take a make-up slot."""
-    spans = [problem.window]
-    if makeup_eligible(problem, activity) and (makeup := makeup_span(problem)) is not None:
-        spans.append(makeup)
+    """Slot starts at which `activity` fits inside one teaching day and inside the window, or in
+    one of the make-up days if it may take a make-up slot."""
+    cal, window = problem.cal, problem.window
     starts = []
-    for slot in range(SLOTS_PER_WEEK):
-        minute = slot_to_minute(slot)
+    for minute in cal.slot_starts():
         interval = Interval(start=minute, end=minute + activity.duration_min)
-        if inside_teaching_day(interval) and any(
-            span.start <= minute and interval.end <= span.end for span in spans
-        ):
+        if window.start <= minute and interval.end <= window.end and cal.inside_day(interval):
             starts.append(minute)
-    return starts
+    if makeup_eligible(problem, activity):
+        days = makeup_days(problem)
+        for minute in cal.slot_starts(days):
+            interval = Interval(start=minute, end=minute + activity.duration_min)
+            if cal.inside_day(interval, days):
+                starts.append(minute)
+    return sorted(set(starts))
 
 
 _last_fixed: tuple[RecoveryProblem, list[Placement]] | None = None

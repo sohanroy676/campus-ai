@@ -6,10 +6,10 @@ A move occupies one mover for `units x move_minutes_per_unit + 15` minutes (the 
 from smartcampus.domain.plan import Plan
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.rules._shared import (
-    WEEK_END_MIN,
     known_moves,
     move_minutes,
     plan_placements,
+    week_end_min,
 )
 from smartcampus.rules.base import RuleId, Violation
 from smartcampus.rules.variables import DecisionVars
@@ -30,7 +30,7 @@ def check(problem: RecoveryProblem, plan: Plan) -> list[Violation]:
             )
         if m.start_min < problem.plan_time_min:
             out.append(Violation(RuleId.R5, f"{label} starts before plan time", (act.id,)))
-        if m.end_min > WEEK_END_MIN:
+        if m.end_min > week_end_min(problem):
             out.append(Violation(RuleId.R5, f"{label} ends after the week", (act.id,)))
         for p in placed:
             if p.activity.id == act.id and m.end_min > p.start:
@@ -55,15 +55,16 @@ def post(ctx: DecisionVars) -> None:
     model, problem = ctx.model, ctx.problem
     lit = ctx.rule_lit[RuleId.R5]
     intervals = []
+    week_end = week_end_min(problem)
     for key, units in ctx.units.items():
         activity_id, pool_id = key
         moved, start = ctx.moved[key], ctx.move_start[key]
         pool = problem.campus.pool(pool_id)
         length = move_minutes(pool, units)
-        end = model.new_int_var(0, WEEK_END_MIN + move_minutes(pool, pool.units), "move_end")
+        end = model.new_int_var(0, week_end + move_minutes(pool, pool.units), "move_end")
         model.add(end == start + length)  # a definition; the rule's limits are enforced below
         model.add(start >= problem.plan_time_min).only_enforce_if([moved, lit])
-        model.add(end <= WEEK_END_MIN).only_enforce_if([moved, lit])
+        model.add(end <= week_end).only_enforce_if([moved, lit])
         earliest, _ = ctx.start_bounds(activity_id)
         model.add(end <= earliest).only_enforce_if([moved, lit])  # before every chosen start
         intervals.append(

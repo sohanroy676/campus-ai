@@ -17,14 +17,7 @@ from dataclasses import dataclass
 
 from smartcampus.domain.entities import Activity, Fault, SafetyHold
 from smartcampus.domain.problem import RecoveryProblem
-from smartcampus.domain.time import (
-    DAYS,
-    SLOT_MINUTES,
-    Interval,
-    day_of,
-    day_start,
-    end_of_teaching_day,
-)
+from smartcampus.domain.time import Calendar, Interval, day_of
 from smartcampus.rules._shared import MAX_BACK_TO_BACK_TRAVEL_MIN, intervals_overlap
 
 
@@ -51,9 +44,10 @@ def assess(problem: RecoveryProblem) -> Impact:
         for h in problem.holds
         if (clipped := _clip(h.interval, plan_time)) is not None
     )
-    window = _window(plan_time, [f.interval for f in faults] + [h.interval for h in holds])
+    cal = problem.cal
+    window = _window(cal, plan_time, [f.interval for f in faults] + [h.interval for h in holds])
     if window is None:  # nothing left to recover; any valid window will do
-        idle = Interval(start=plan_time, end=plan_time + SLOT_MINUTES)
+        idle = Interval(start=plan_time, end=plan_time + cal.slot_minutes)
         return Impact(idle, frozenset(), frozenset(), frozenset(), frozenset(), faults, holds)
 
     campus = problem.campus
@@ -130,18 +124,18 @@ def _clip(interval: Interval, from_min: int) -> Interval | None:
     return Interval(start=max(interval.start, from_min), end=interval.end)
 
 
-def _teaching_days(interval: Interval) -> list[int]:
+def _teaching_days(cal: Calendar, interval: Interval) -> list[int]:
     return [
         day
         for day in range(day_of(interval.start), day_of(interval.end - 1) + 1)
-        if 0 <= day < DAYS
-        and interval.start < end_of_teaching_day(day)
-        and day_start(day) < interval.end
+        if day in cal.days
+        and interval.start < cal.end_of_day(day)
+        and cal.day_start(day) < interval.end
     ]
 
 
-def _window(plan_time: int, intervals: list[Interval]) -> Interval | None:
-    days = [d for i in intervals for d in _teaching_days(i)]
+def _window(cal: Calendar, plan_time: int, intervals: list[Interval]) -> Interval | None:
+    days = [d for i in intervals for d in _teaching_days(cal, i)]
     if not days:
         return None
-    return Interval(start=max(plan_time, day_start(min(days))), end=end_of_teaching_day(max(days)))
+    return Interval(start=max(plan_time, cal.day_start(min(days))), end=cal.end_of_day(max(days)))
