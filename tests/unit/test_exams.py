@@ -109,23 +109,43 @@ def test_an_exam_is_never_held_online() -> None:
 # --- same-day limit and invigilators (R9) --------------------------------------------------------
 
 
-def second_exam(**fields: object) -> object:
+def r9(problem: RecoveryProblem, plan: object) -> list[object]:
+    return [v for v in validate(problem, plan) if v.rule is RuleId.R9]  # type: ignore[arg-type]
+
+
+def c1_exam(id: str, start_min: int) -> object:
     return make_activity(
-        id="ex2", cohort_id="c1", faculty_ids=("f2",), room_id="B1", start_min=at(1, 14), **fields
+        id=id, cohort_id="c1", faculty_ids=("f2",), room_id="B1", start_min=start_min
     )
 
 
 def test_a_cohort_sits_at_most_the_daily_limit_of_exams() -> None:
-    problem = exam_problem(exam(), others=(second_exam(),), max_per_cohort_day=1)
-    # The timetable already holds two exams for c1 on Tuesday: every plan that keeps both breaks R9.
-    plan = make_plan(asg("act1", "A2", at(1, 10)))
-    (violation,) = validate(problem, plan)
-    assert violation.rule is RuleId.R9
-    assert violation.message == "cohort c1 sits 2 exams on day 1, at most 1 allowed"
+    wednesday = c1_exam("ex2", at(2, 14))
+    problem = exam_problem(exam(), others=(wednesday,), max_per_cohort_day=1)
+    # Moving act1 to Wednesday puts two of c1's exams on one day.
+    # (The window is Tuesday only, so R1 refuses the move as well; R9 is checked on its own.)
+    plan = make_plan(asg("act1", "A2", at(2, 10)))
+    (violation,) = r9(problem, plan)
+    assert violation.message == "cohort c1 sits 2 exams on day 2, at most 1 allowed"
     assert violation.activity_ids == ("act1", "ex2")
-    assert validate(problem, make_plan(cancelled=("act1",))) == []
-    relaxed = exam_problem(exam(), others=(second_exam(),), max_per_cohort_day=2)
-    assert validate(relaxed, plan) == []
+    assert validate(problem, make_plan(asg("act1", "A2", at(1, 10)))) == []
+    relaxed = exam_problem(exam(), others=(wednesday,), max_per_cohort_day=2)
+    assert r9(relaxed, plan) == []
+    solved = solve(problem, FAST).plan
+    assert validate(problem, solved) == [] and not solved.cancelled
+
+
+def test_a_day_the_timetable_already_fills_past_the_limit_keeps_its_count() -> None:
+    # Limit 1, but the timetable already gives c1 two exams on Tuesday (act1, ex2) and two on
+    # Wednesday (ex3, ex4): both days keep two, and the timetable stays solvable.
+    others = (c1_exam("ex2", at(1, 14)), c1_exam("ex3", at(2, 10)), c1_exam("ex4", at(2, 14)))
+    problem = exam_problem(exam(), others=others, max_per_cohort_day=1)
+    assert validate(problem, make_plan(asg("act1", "A2", at(1, 10)))) == []
+    plan = solve(problem, FAST).plan
+    assert validate(problem, plan) == [] and not plan.cancelled
+    # A plan may not add an exam to such a day.
+    (violation,) = r9(problem, make_plan(asg("act1", "A2", at(2, 16))))
+    assert violation.message == "cohort c1 sits 3 exams on day 2, at most 2 allowed"
 
 
 def test_exams_at_once_need_no_more_invigilators_than_available() -> None:

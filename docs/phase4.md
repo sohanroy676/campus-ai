@@ -8,7 +8,7 @@ changes for a campus without `[exams]` (v1.0 and v2 plans unchanged).
 ```toml
 [exams]
 time_fixed_types = ["university"]   # who controls it: these keep their time, only the hall changes
-max_per_cohort_day = 1              # a cohort sits at most this many exams a day (R9)
+max_per_cohort_day = 1              # a cohort sits at most this many exams a day (R9; a day the timetable already fills past this keeps its count)
 invigilators_available = 12         # staff for exams at any one time (R9); leave out for no limit
 
 [exams.kinds]                       # which kinds of class are exams
