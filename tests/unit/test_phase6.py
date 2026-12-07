@@ -12,7 +12,7 @@ from smartcampus.config.model import config_hash, preset
 from smartcampus.domain.entities import Fault, SafetyHold
 from smartcampus.domain.problem import ObjectiveOptions, RecoveryProblem
 from smartcampus.domain.time import Interval
-from smartcampus.generator.scenario import load_scenario
+from smartcampus.generator.scenario import dump_scenario, load_scenario
 from smartcampus.impact.derive import derive_recovery
 from smartcampus.maintenance.degradation import (
     Asset,
@@ -117,6 +117,19 @@ def test_the_v1_preset_hash_ignores_the_default_risk_weight() -> None:
     )
     assert config_hash(changed) != config_hash(v1)
     assert config_hash(v1) == "179b0b11" + config_hash(v1)[8:]  # still the pinned v1.0 hash
+
+
+def test_scenario_json_leaves_out_a_zero_risk_weight_and_keeps_a_set_one() -> None:
+    path = ROOT / "scenarios" / "v2" / "small-l50-room-s1.json"
+    problem = load_scenario(path)
+    assert problem.objective is not None and problem.objective.risk_per_person == 0
+    assert dump_scenario(problem) == path.read_text(encoding="utf-8")  # v2 file unchanged
+    weighted = problem.model_copy(
+        update={"objective": problem.objective.model_copy(update={"risk_per_person": 2})}
+    )
+    text = dump_scenario(weighted)
+    assert '"risk_per_person": 2' in text
+    assert dump_scenario(problem.model_validate_json(text)) == text
 
 
 # --- maintenance in idle slots -------------------------------------------------------------------
