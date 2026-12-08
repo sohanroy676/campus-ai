@@ -7,6 +7,7 @@ from typing import Any
 from smartcampus.coordinator.loop import Round
 from smartcampus.coordinator.run import RunResult
 from smartcampus.domain.time import format_minute
+from smartcampus.rules.registry import ALL_RULES
 
 STAGE_LABELS = (
     ("cancellations", "cancellations"),
@@ -54,7 +55,7 @@ def format_summary(result: RunResult, scenario: Path, db: Path) -> str:
     score = " | ".join(f"{label} {getattr(result.values, name)}" for name, label in STAGE_LABELS)
     lines += [
         f"Score (lexicographic, lower is better): {score}",
-        "Hard rules R1-R8: all satisfied (independent re-check)",
+        f"Hard rules R1-R{len(ALL_RULES)}: all satisfied (independent re-check)",
         f"Event log: {result.log_version} event(s) in {db}",
     ]
     return "\n".join(lines)

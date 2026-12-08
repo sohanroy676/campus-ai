@@ -19,6 +19,7 @@ class Trigger(StrEnum):
     CROSS_BUILDING = "cross_building"
     LATE_CHANGE = "late_change"
     SAFETY_HOLD = "safety_hold"
+    EXAM_CHANGE = "exam_change"  # any change to an exam (ADR 0019); `ApprovalPolicy.exam_changes`
 
 
 def triggers(
@@ -49,4 +50,10 @@ def triggers(
         fired.append(Trigger.LATE_CHANGE)
     if problem.holds:
         fired.append(Trigger.SAFETY_HOLD)
-    return tuple(t for t in fired if t.value in policy.enabled)
+    out = [t for t in fired if t.value in policy.enabled]
+    exams = problem.exams
+    if policy.exam_changes and exams is not None:
+        touched = {act.id for act, _, _ in changed} | (plan.cancelled | plan.online)
+        if touched & set(exams.classes):
+            out.append(Trigger.EXAM_CHANGE)
+    return tuple(out)

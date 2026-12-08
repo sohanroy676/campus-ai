@@ -1,0 +1,6 @@
+id,room,kind,age_years,life_years,faults_90d,days_since_service
+ac-lab01,AI-Lab-01,ac,9,10,2,200
+ac-lab02,AI-Lab-02,ac,3,10,0,60
+pb-lab01,AI-Lab-01,power,12,25,0,400
+proj-a1,Lec-A1,projector,4,6,1,90
+ac-b1,Lec-B1,ac,6,10,0,365

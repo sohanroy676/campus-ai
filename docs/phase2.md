@@ -2,7 +2,7 @@
 
 Phase 2 (ADRs 0015 to 0017) lets a campus say which classes matter most, spreads changes fairly
 over the term, and adds make-up slots and online teaching before a class is cancelled. Every option
-only sets weights or allows extra placements; the hard rules R1 to R8 always hold. The v1.0 preset
+only sets weights or allows extra placements; the hard rules R1 to R9 always hold. The v1.0 preset
 turns all of it off, so v1.0 plans are unchanged (`tests/golden/test_v1_preset.py`).
 
 ## What a campus configures

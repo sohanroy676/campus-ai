@@ -33,14 +33,20 @@ Goal (decided 2026-12-04): a product that re-plans rooms, equipment and timing a
 - Built: `[calendar]` (teaching days, hours, slot length, make-up-only days such as Saturday); CSV, iCal and ITC 2019 import with data-quality checks that reuse the rule validator; synthetic equipment for ITC. Not built: the Southampton room mix (needs the published data, unreachable from the cloud session); the ITC loader is tested on a hand-made instance only.
 - Original scope: teaching days, hours and slot length from config (v1.0 stays Monday to Friday, 30 minutes); ITC 2019 loader with synthetic equipment; Southampton room mix; CSV and iCal import with data-quality checks.
 
-## Phase 4: exams (3 to 5 weeks)
-- Exams as movable classes with seating, invigilators, same-day limits, strict approval; "who controls it" per exam type (university exams locked by default).
+## Phase 4: exams (DONE 2026-12-07, ADR 0019, `docs/phase4.md`)
+- Built: `[exams]` (kinds that are exams, alternate seating, invigilators per students), rule R9 (same-day limit, invigilator capacity), time-fixed university exams (hall may change, time may not), never online, `exam_change` approval trigger, `india` preset.
+- Original scope: Exams as movable classes with seating, invigilators, same-day limits, strict approval; "who controls it" per exam type (university exams locked by default).
 
-## Phase 5: energy (4 to 6 weeks)
-- HVAC zones, selectable target (cost, carbon, peak), conditioning lead time, waste view; week-wide room reassignment with times fixed (ADR 0014). Simulated estimates only.
+## Phase 5: energy (DONE 2026-12-07, ADR 0021, `docs/phase5.md`)
+- Built: `[energy]` (zones, kW, lead time, tariff and carbon by hour, target cost/carbon/peak), `smartcampus energy` (estimate, waste per zone) and `--reassign` (week-wide room reassignment with times fixed, rule-checked, move cap). Estimates from configured loads only; no savings claims.
+- Original scope: HVAC zones, selectable target (cost, carbon, peak), conditioning lead time, waste view; week-wide room reassignment with times fixed (ADR 0014). Simulated estimates only.
 
-## Phase 6: uncertainty and maintenance (4 to 8 weeks)
-- Recovery over sampled repair times; degradation model, risk-aware placement, maintenance in idle slots.
+## Phase 6: uncertainty and maintenance (DONE 2026-12-07, ADR 0020, `docs/phase6.md`)
+- Built: `smartcampus risk` (lognormal repair times, quantile planning, sampled exposure), degradation model and `room-risk`, risk-aware placement (`risk_per_person`), `maintain` (jobs in idle slots as planned closures). All constants are assumptions until real fault and repair logs exist.
+- Original scope: Recovery over sampled repair times; degradation model, risk-aware placement, maintenance in idle slots.
+
+## Phases 3 to 6 check (DONE 2026-12-07, `docs/results/phases3-6-evaluation-2026-12-07.md`)
+- 75 small v2 instances, 495 runs, all valid. Joint still beats sequential under `standard` (58 / 15 / 2) and `india` (56 / 18 / 1); `india` cuts joint cancellations 69 to 53. Planning on P80 repair times cuts re-hits 1.09 to 0.20 a plan but doubles cancellations. Room reassignment cuts estimated energy cost 8.4% at load 50 and nothing at load 90. All settings provisional until the interviews.
 
 ## Product track (alongside Phases 1 to 3)
 - Sign-in and roles, audit, PostgreSQL and deployment, reliability fallbacks, real web UI, security review, privacy and legal review (India's DPDP Rules, about May 2027).

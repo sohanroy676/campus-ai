@@ -1,6 +1,6 @@
 # A starting point for a campus (ADR 0015): priority by kind of class and year of study, fairness
 # over the term, notice bands. Copy it and change the names and numbers to your campus.
-# Every value only sets weights; the hard rules R1 to R8 always hold.
+# Every value only sets weights; the hard rules R1 to R9 always hold.
 schema_version = 1
 name = "standard"
 

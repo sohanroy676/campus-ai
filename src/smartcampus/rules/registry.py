@@ -1,4 +1,4 @@
-"""The eight hard rules in R1..R8 order."""
+"""The hard rules in R1..R9 order (R9 applies only to problems with exams)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ from smartcampus.rules import (
     r6_people_conflict,
     r7_accessibility,
     r8_safety_hold,
+    r9_exam_limits,
 )
 from smartcampus.rules.base import RuleId, Violation
 from smartcampus.rules.variables import DecisionVars
@@ -41,6 +42,7 @@ ALL_RULES: tuple[HardRule, ...] = (
     HardRule(RuleId.R6, "people_conflict", r6_people_conflict.check, r6_people_conflict.post),
     HardRule(RuleId.R7, "accessibility", r7_accessibility.check, r7_accessibility.post),
     HardRule(RuleId.R8, "safety_hold", r8_safety_hold.check, r8_safety_hold.post),
+    HardRule(RuleId.R9, "exam_limits", r9_exam_limits.check, r9_exam_limits.post),
 )
 
 RULES_BY_ID: dict[RuleId, HardRule] = {rule.id: rule for rule in ALL_RULES}

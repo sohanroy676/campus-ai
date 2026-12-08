@@ -32,7 +32,9 @@ def test_the_v1_preset_hash_never_changes() -> None:
 
 
 def test_trigger_names_match_the_approval_triggers() -> None:
-    assert tuple(t.value for t in Trigger) == TRIGGER_NAMES
+    # exam_change has its own switch (ApprovalPolicy.exam_changes, ADR 0019)
+    names = tuple(t.value for t in Trigger if t is not Trigger.EXAM_CHANGE)
+    assert names == TRIGGER_NAMES
 
 
 def test_toml_and_json_with_the_same_settings_hash_the_same(tmp_path: Path) -> None:

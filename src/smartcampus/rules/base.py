@@ -13,6 +13,7 @@ class RuleId(StrEnum):
     R6 = "R6"  # people_conflict
     R7 = "R7"  # accessibility
     R8 = "R8"  # safety_hold
+    R9 = "R9"  # exam_limits (only posted when the problem has exams, ADR 0019)
 
 
 @dataclass(frozen=True)

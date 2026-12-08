@@ -66,6 +66,11 @@ def notice_per_person(problem: RecoveryProblem, activity: Activity, start: int) 
     return max((b.per_person for b in options.notice_bands if notice < b.within_min), default=0)
 
 
+def room_risk(problem: RecoveryProblem, room_id: str) -> int:
+    """Failure risk of the room in percent (0 when the degradation model gave none)."""
+    return problem.campus.room(room_id).risk or 0
+
+
 def leaves_course_rooms(problem: RecoveryProblem, activity: Activity, room_id: str) -> bool:
     return room_id not in problem.course_rooms(activity)
 
@@ -144,6 +149,8 @@ def _change_cost(
     if options.fairness_per_person:
         earlier = min(options.fairness_cap, prior_term_moves(problem, activity.cohort_id))
         cost += people * options.fairness_per_person * earlier
+    if options.risk_per_person and room_id is not None:
+        cost += people * options.risk_per_person * room_risk(problem, room_id) // 10
     if options.priority_active:
         cost *= options.people_multipliers[options.tier(activity.id)]
     return cost

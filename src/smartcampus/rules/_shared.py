@@ -12,7 +12,7 @@ from ortools.sat.python import cp_model
 
 from smartcampus.domain.entities import Activity, EquipmentPool, Room
 from smartcampus.domain.plan import EquipmentMove, Plan
-from smartcampus.domain.problem import RecoveryProblem
+from smartcampus.domain.problem import ExamInfo, RecoveryProblem
 from smartcampus.domain.time import V1_CALENDAR, Interval, day_of
 
 SETUP_BUFFER_MIN = 15
@@ -45,6 +45,19 @@ def intervals_overlap(start1: int, end1: int, start2: int, end2: int) -> bool:
     return start1 < end2 and start2 < end1
 
 
+def exam_info(problem: RecoveryProblem, activity: Activity) -> ExamInfo | None:
+    """The class's exam settings, or None if it is not an exam (ADR 0019)."""
+    exams = problem.exams
+    return None if exams is None else exams.classes.get(activity.id)
+
+
+def required_seats(problem: RecoveryProblem, activity: Activity) -> int:
+    """Seats the class needs: its cohort, times the exam seating factor for an exam."""
+    size = problem.cohort(activity.cohort_id).size
+    exam = exam_info(problem, activity)
+    return size if exam is None else size * exam.seats_per_student
+
+
 def makeup_eligible(problem: RecoveryProblem, activity: Activity) -> bool:
     """May this class move to a make-up slot after the window (fallback ladder step 2)?"""
     fallback = problem.fallback
@@ -58,6 +71,7 @@ def online_eligible(problem: RecoveryProblem, activity: Activity) -> bool:
         fallback is not None
         and activity.kind in fallback.online_kinds
         and not activity.required_equipment
+        and exam_info(problem, activity) is None  # an exam is never held online
     )
 
 
@@ -77,8 +91,13 @@ def makeup_days(problem: RecoveryProblem) -> tuple[int, ...]:
 
 def valid_starts(problem: RecoveryProblem, activity: Activity) -> list[int]:
     """Slot starts at which `activity` fits inside one teaching day and inside the window, or in
-    one of the make-up days if it may take a make-up slot."""
+    one of the make-up days if it may take a make-up slot. A time-fixed exam keeps its start."""
     cal, window = problem.cal, problem.window
+    exam = exam_info(problem, activity)
+    if exam is not None and exam.time_fixed:
+        start = activity.start_min
+        inside = window.start <= start and start + activity.duration_min <= window.end
+        return [start] if inside else []
     starts = []
     for minute in cal.slot_starts():
         interval = Interval(start=minute, end=minute + activity.duration_min)

@@ -1,0 +1,48 @@
+# Energy settings for the AC-failure demo campus (ADR 0021). Loads, tariff and carbon intensity
+# are illustrative assumptions, not measured values.
+schema_version = 1
+name = "demo-energy"
+
+[energy]
+target = "cost"          # cost, carbon or peak
+max_moves = 20           # reassignment moves at most this many classes a week
+
+[[energy.zones]]
+id = "lab-wing"
+rooms = ["AI-Lab-01", "AI-Lab-02"]
+kw = 18.0
+lead_min = 30
+
+[[energy.zones]]
+id = "block-a"
+rooms = ["Lec-A1"]
+kw = 10.0
+lead_min = 30
+
+[[energy.zones]]
+id = "block-b"
+rooms = ["Lec-B1"]
+kw = 8.0
+lead_min = 20
+
+# Time-of-day tariff, price per kWh (peak 18:00 to 22:00).
+[[energy.tariff]]
+from_hour = 0
+to_hour = 18
+value = 7.5
+
+[[energy.tariff]]
+from_hour = 18
+to_hour = 22
+value = 9.5
+
+[[energy.tariff]]
+from_hour = 22
+to_hour = 24
+value = 6.0
+
+# Grid carbon intensity, grams of CO2 per kWh.
+[[energy.carbon]]
+from_hour = 0
+to_hour = 24
+value = 710

@@ -231,7 +231,12 @@ def build_variables(problem: RecoveryProblem) -> DecisionVars:
             move_start[key] = model.new_int_var(0, week_end_min(problem), f"move_start_{suffix}")
             model.add(units[key] >= 1).only_enforce_if(moved[key])
             model.add(units[key] == 0).only_enforce_if(moved[key].negated())
-    rule_lit = {rule: model.new_bool_var(f"rule_{rule}") for rule in RuleId}
+    # R9 exists only with exams, so a problem without them builds exactly the v1.0 model.
+    rule_lit = {
+        rule: model.new_bool_var(f"rule_{rule}")
+        for rule in RuleId
+        if rule is not RuleId.R9 or problem.exams is not None
+    }
     return DecisionVars(
         problem, model, options, cancelled, units, moved, move_start, rule_lit, online
     )

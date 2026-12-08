@@ -25,6 +25,9 @@ _SET_FIELDS = frozenset(
 
 # Fields added after generator version 1; left out when empty so v1 files stay byte for byte.
 _LEFT_OUT_WHEN_EMPTY = ("loans", "prior_moves_this_term")
+# Objective options added after the v2 files were written: left out at their default (0) so those
+# files stay byte for byte.
+_OBJECTIVE_LEFT_OUT_AT_ZERO = ("risk_per_person",)
 
 
 class ScenarioError(Exception):
@@ -67,6 +70,11 @@ def dump_scenario(problem: RecoveryProblem) -> str:
     for key in _LEFT_OUT_WHEN_EMPTY:
         if not data.get(key):
             data.pop(key, None)
+    objective = data.get("objective")
+    if isinstance(objective, dict):
+        for key in _OBJECTIVE_LEFT_OUT_AT_ZERO:
+            if objective.get(key) == 0:
+                objective.pop(key)
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 

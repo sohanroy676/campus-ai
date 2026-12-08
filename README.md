@@ -49,7 +49,7 @@ fault / hold / repair overrun
         planners: joint CP-SAT │ greedy │ sequential │ re-solve │ contract-net
                                    │
                                    ▼
-        rules/validator (R1 to R8, the same rules the solver encodes)
+        rules/validator (R1 to R9, the same rules the solver encodes)
                                    │
                                    ▼
         coordinator/ (approval triggers, stale-plan check) ──► PlanApplied event
@@ -78,7 +78,7 @@ is in [docs/model-spec.md](docs/model-spec.md).
 ```
 src/smartcampus/
   domain/       Pydantic entities and the time model (30-minute slots, Mon to Fri 08:00 to 18:00)
-  rules/        hard rules R1 to R8 (check + CP-SAT encoding) and the plan validator
+  rules/        hard rules R1 to R9 (check + CP-SAT encoding) and the plan validator
   solver/       CP-SAT model, lexicographic stages, objective, conflict explanation
   sim/          SQLite append-only event store and state projection
   impact/       recovery window, affected and movable classes
@@ -158,6 +158,28 @@ uv run smartcampus run var/scenarios/small-l75-room-s2.json --method joint
 uv run smartcampus eval scenarios/smoke/ --methods greedy,joint --pattern "small-*" --out var/eval-smoke
 ```
 
+Campus features from Phases 1 to 6 (each has a guide in `docs/phaseN.md`):
+
+```bash
+# Officer workflow: propose, then approve or reject (docs/phase1.md)
+uv run smartcampus incident scenarios/dev/ac-failure.json --config standard
+uv run smartcampus inbox               # proposals that need approval: approve N --by NAME
+
+# Import a real timetable (docs/phase3.md): CSV folder, iCal, or ITC 2019 XML
+uv run smartcampus import csv docs/examples/import --out var/imported.json
+uv run smartcampus import ical docs/examples/import/timetable.ics --campus docs/examples/import --out var/ical.json
+
+# The India preset: priorities, Saturday make-up, exams (docs/phase4.md)
+uv run smartcampus run scenarios/v2/small-l75-room-s6.json --method joint --config india
+
+# Uncertain repairs and maintenance (docs/phase6.md)
+uv run smartcampus risk scenarios/v2/small-l75-room-s6.json --quantile 0.8
+uv run smartcampus maintain scenarios/dev/ac-failure.json docs/examples/maintenance/jobs.csv --crews 1
+
+# Energy estimate and a week-wide room reassignment (docs/phase5.md)
+uv run smartcampus energy scenarios/dev/ac-failure.json --config docs/examples/energy/campus.toml --reassign
+```
+
 Methods are `joint`, `greedy`, `resolve`, `sequential` and `contract_net` (or `all` for
 `compare` and `eval`). Run any command with `--help` for its options and exit codes. The event
 log defaults to `var/campus.db`; `run` and `cascade` replace an earlier event log at that path.
@@ -231,6 +253,16 @@ versions; resuming under another commit or environment is refused. Scenarios in
   - [0009 Contract-net limit after the first auction](docs/adr/0009-contract-net-limit-after-first-auction.md)
   - [0011 Demo dashboard without a frontend build](docs/adr/0011-demo-dashboard-without-a-frontend-build.md)
   - [0012 Evaluation in GitHub Actions](docs/adr/0012-evaluation-in-github-actions.md)
+  - [0013 Campus configuration and inbox log](docs/adr/0013-campus-configuration-and-inbox-log.md)
+  - [0014 Widen the brief for a product](docs/adr/0014-widen-the-brief-for-a-product.md)
+  - [0015 Priority tiers and term fairness](docs/adr/0015-priority-tiers-and-term-fairness.md)
+  - [0016 Fallback ladder](docs/adr/0016-fallback-ladder.md)
+  - [0017 Generator version 2](docs/adr/0017-generator-version-2.md)
+  - [0018 Configurable calendar and data import](docs/adr/0018-configurable-calendar-and-data-import.md)
+  - [0019 Exams as movable classes](docs/adr/0019-exams-as-movable-classes.md)
+  - [0020 Uncertainty and maintenance](docs/adr/0020-uncertainty-and-maintenance.md)
+  - [0021 Energy estimates and room reassignment](docs/adr/0021-energy-estimates-and-room-reassignment.md)
+- [docs/phase1.md](docs/phase1.md) to [docs/phase6.md](docs/phase6.md): guides to the campus features
 - [ROADMAP.md](ROADMAP.md): what is done and what is next
 - [CHANGELOG.md](CHANGELOG.md)
 - [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md): rules for contributors and coding agents

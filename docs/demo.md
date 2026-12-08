@@ -50,7 +50,7 @@ Scenarios (pick them in the header too):
    Click **Inject incident**. AI-Lab-01 turns red and `ml-lab` is outlined.
 3. The planners start at once. Watch Agent Activity: the room agents find two rooms that can take
    `ml-lab`, the equipment agent books three GPUs, then each planner reports, CP-SAT stage by stage,
-   and the validator re-checks every plan against R1 to R8.
+   and the validator re-checks every plan against R1 to R9.
 4. In Solution Comparison, joint and sequential move 26 people, greedy and contract-net 55. Click
    the joint row to preview it below.
 5. Click **Apply** on joint. The log gets a `plan_applied` event, the timetable shows `ml-lab` in
