@@ -24,6 +24,7 @@ from smartcampus.domain.problem import (
     RecoveryProblem,
     check_tier_weights,
 )
+from smartcampus.domain.time import Calendar
 
 MAX_CONFIG_BYTES = 200_000
 PRESETS = ("v1.0", "standard")
@@ -195,6 +196,7 @@ class CampusConfig(FrozenModel):
     objective: ObjectiveOptions = ObjectiveOptions()
     priority: PriorityPolicy = PriorityPolicy()
     fallback: FallbackOptions = FallbackOptions()  # ladder steps 2 and 3, off by default
+    calendar: Calendar = Calendar()  # teaching days, hours, slots (ADR 0018); default = v1.0
     approval: ApprovalPolicy = ApprovalPolicy()
     notifications: NotificationPolicy = NotificationPolicy()
 
@@ -221,6 +223,7 @@ _ADDED_LATER: dict[tuple[str, ...], Any] = {
     ("objective", "people_multipliers"): [1, 1, 1],
     ("priority",): PriorityPolicy().model_dump(mode="json"),
     ("fallback",): FallbackOptions().model_dump(mode="json"),
+    ("calendar",): Calendar().model_dump(mode="json"),
 }
 
 
@@ -312,8 +315,17 @@ def apply_config(problem: RecoveryProblem, config: CampusConfig) -> RecoveryProb
     )
     options = resolved if resolved.active else None
     fallback = config.fallback if config.fallback.active else None
-    if options == problem.objective and fallback == problem.fallback:
+    calendar = None if config.calendar.is_v1 else config.calendar
+    if (
+        options == problem.objective
+        and fallback == problem.fallback
+        and calendar == problem.calendar
+    ):
         return problem
-    return RecoveryProblem.model_validate(
-        {**dict(problem), "objective": options, "fallback": fallback}
-    )
+    try:
+        return RecoveryProblem.model_validate(
+            {**dict(problem), "objective": options, "fallback": fallback, "calendar": calendar}
+        )
+    except ValidationError as error:
+        first = error.errors()[0]["msg"]
+        raise ConfigError(f"the configuration does not fit this scenario: {first}") from error

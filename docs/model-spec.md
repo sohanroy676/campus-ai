@@ -8,6 +8,7 @@ Source of truth for the recovery model. Code in `src/smartcampus/domain/` and `s
 - Week: Monday to Friday, 5 days, 100 slots. One scenario covers one week.
 - Recovery window: from the fault time to the end of that day, in the affected building plus buildings within a 10-minute walk. Everything outside the window stays fixed.
 - Postponing beyond the window counts as a cancellation.
+- Configurable calendar (Phase 3, ADR 0018): a campus may set its teaching days (any of Monday to Sunday), hours and slot length (15, 20, 30, 45 or 60 minutes) and make-up-only days (for example Saturday) in `[calendar]`. The values above are the default calendar, which every v1.0 and v2 scenario uses (`RecoveryProblem.calendar` left out). Re-plans inside the window use only teaching days; make-up slots use the next open days, make-up-only days included.
 
 ## 2. Decision variables
 For each movable activity `a` (inside the recovery window):

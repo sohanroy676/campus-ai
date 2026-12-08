@@ -6,12 +6,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from smartcampus.domain.base import FrozenModel
-from smartcampus.domain.time import (
-    SLOT_MINUTES,
-    Interval,
-    inside_teaching_day,
-    is_slot_aligned,
-)
+from smartcampus.domain.time import ALLOWED_SLOT_MINUTES, MINUTES_PER_DAY, SLOT_MINUTES, Interval
 
 
 def _require_unique(kind: str, ids: list[str]) -> None:
@@ -129,6 +124,9 @@ class Activity(FrozenModel):
     # What kind of session it is ("lecture", "lab", "tutorial", "internal_test", ...). Priority
     # presets and the fallback ladder key on it. None in v1 scenarios (left out of the JSON).
     kind: str | None = Field(default=None, min_length=1, max_length=40)
+    # Slot length of the calendar the class was planned in (ADR 0018); None = 30 minutes (v1.0).
+    # The problem checks that it matches its calendar and that the class lies in a teaching day.
+    slot_minutes: int | None = None
 
     @model_validator(mode="after")
     def _check_schedule(self) -> Self:
@@ -136,15 +134,24 @@ class Activity(FrozenModel):
             raise ValueError(f"activity {self.id} lists a faculty member twice")
         if any(n <= 0 for n in self.required_equipment.values()):
             raise ValueError(f"activity {self.id} requires a non-positive equipment count")
-        if not is_slot_aligned(self.start_min) or not inside_teaching_day(
-            Interval(start=self.start_min, end=self.start_min + self.duration_slots * SLOT_MINUTES)
+        if self.slot_minutes is not None and self.slot_minutes not in ALLOWED_SLOT_MINUTES:
+            raise ValueError(f"activity {self.id} has an unknown slot length")
+        in_day = self.start_min % MINUTES_PER_DAY
+        if (
+            self.start_min < 0
+            or in_day % self.slot_length
+            or in_day + self.duration_min > MINUTES_PER_DAY
         ):
-            raise ValueError(f"activity {self.id} is not slot-aligned inside a teaching day")
+            raise ValueError(f"activity {self.id} is not slot-aligned inside one day")
         return self
 
     @property
+    def slot_length(self) -> int:
+        return SLOT_MINUTES if self.slot_minutes is None else self.slot_minutes
+
+    @property
     def duration_min(self) -> int:
-        return self.duration_slots * SLOT_MINUTES
+        return self.duration_slots * self.slot_length
 
 
 class Fault(FrozenModel):

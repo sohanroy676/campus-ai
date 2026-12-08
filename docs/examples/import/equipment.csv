@@ -1,0 +1,4 @@
+id,type,room,units,movable,move_minutes_per_unit
+cro-el1,oscilloscope,EL-1,12,yes,2
+pc-cl1,workstation,CL-1,60,no,0
+pc-cl2,workstation,CL-2,40,no,0

@@ -82,8 +82,8 @@ def test_models_are_frozen_and_forbid_extras() -> None:
     "overrides",
     [
         {"start_min": at(1, 10, 15)},  # unaligned
-        {"start_min": at(1, 17), "duration_slots": 3},  # ends 18:30
-        {"start_min": at(5, 9)},  # Saturday
+        {"start_min": at(1, 23, 30), "duration_slots": 2},  # runs past midnight
+        {"start_min": at(1, 9), "slot_minutes": 25},  # unknown slot length
         {"duration_slots": 0},
         {"allowed_room_types": frozenset()},
         {"faculty_ids": ("f1", "f1")},

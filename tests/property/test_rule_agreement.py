@@ -9,6 +9,7 @@ from strategies import (
     REPRESENTABLE_MODES,
     borrowing_plans,
     borrowing_problems,
+    calendar_problems,
     fallback_problems,
     loans,
     phase1_problems,
@@ -120,3 +121,12 @@ def test_r1_and_r6_agree_alone_with_online_classes(rule: HardRule, data: st.Data
     eligible = {a for a in plan.online if online_eligible(problem, problem.activity(a))}
     plan = plan.model_copy(update={"online": frozenset(eligible)})
     assert (rule.check(problem, plan) == []) == allows(problem, plan, [rule])
+
+
+@settings(max_examples=100)
+@given(data=st.data())
+def test_validator_and_full_model_agree_under_another_calendar(data: st.DataObject) -> None:
+    problem = data.draw(calendar_problems())
+    plan = data.draw(plans_with_online(problem, modes=REPRESENTABLE_MODES))
+    violations = validate(problem, plan)
+    assert (violations == []) == allows(problem, plan), violations

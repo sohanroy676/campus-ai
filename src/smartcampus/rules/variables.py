@@ -12,11 +12,11 @@ from ortools.sat.python import cp_model
 
 from smartcampus.domain.problem import RecoveryProblem
 from smartcampus.rules._shared import (
-    WEEK_END_MIN,
     Placement,
     fixed_placements,
     online_eligible,
     valid_starts,
+    week_end_min,
 )
 from smartcampus.rules.base import RuleId
 
@@ -119,8 +119,10 @@ class DecisionVars:
         """
         cached = self._start_bounds.get(activity_id)
         if cached is None:
-            earliest = self.model.new_int_var(0, WEEK_END_MIN, f"earliest_{activity_id}")
-            latest = self.model.new_int_var(0, WEEK_END_MIN, f"latest_{activity_id}")
+            earliest = self.model.new_int_var(
+                0, week_end_min(self.problem), f"earliest_{activity_id}"
+            )
+            latest = self.model.new_int_var(0, week_end_min(self.problem), f"latest_{activity_id}")
             for start, here in self.start_literals(activity_id).items():
                 if here is not None:
                     self.model.add(earliest <= start).only_enforce_if(here)
@@ -226,7 +228,7 @@ def build_variables(problem: RecoveryProblem) -> DecisionVars:
             suffix = f"{activity.id}_{pool.id}"
             units[key] = model.new_int_var(0, pool.units, f"units_{suffix}")
             moved[key] = model.new_bool_var(f"moved_{suffix}")
-            move_start[key] = model.new_int_var(0, WEEK_END_MIN, f"move_start_{suffix}")
+            move_start[key] = model.new_int_var(0, week_end_min(problem), f"move_start_{suffix}")
             model.add(units[key] >= 1).only_enforce_if(moved[key])
             model.add(units[key] == 0).only_enforce_if(moved[key].negated())
     rule_lit = {rule: model.new_bool_var(f"rule_{rule}") for rule in RuleId}

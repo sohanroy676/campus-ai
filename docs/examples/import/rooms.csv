@@ -1,0 +1,8 @@
+# id, building, type, capacity, step_free (yes/no)
+id,building,type,capacity,step_free
+LH-101,Main,lecture,120,yes
+LH-102,Main,lecture,80,yes
+SR-201,Main,seminar,40,no
+CL-1,Annex,computer_lab,60,yes
+CL-2,Annex,computer_lab,40,yes
+EL-1,Annex,electronics_lab,30,yes
